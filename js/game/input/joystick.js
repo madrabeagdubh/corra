@@ -95,6 +95,7 @@ export default class Joystick {
     this.radius = config.radius || 60
     this.baseX  = config.x
     this.baseY  = config.y
+    this._centred = Math.abs(config.x - scene.scale.width / 2) < 1      // made at the middle of the screen: it stays at the middle when the screen changes size
 
     this.force = 0
     this.angle = 0
@@ -230,6 +231,8 @@ export default class Joystick {
       'border-radius:50%;',
     ].join('')
     this._hubDom.appendChild(this._moonCanvas)
+    this._makeCloseMark()
+    this._makeButtons()
 
     // -- Fullscreen icon ------------------------------------------------------
     // Separate body-level element so its position:fixed is viewport-relative
@@ -267,10 +270,11 @@ export default class Joystick {
     // Everything inside root (drawing, pad, hub) automatically follows.
     const _reposition = () => {
       const r          = phaserCanvas.getBoundingClientRect()
-      const sx         = r.width / phaserCanvas.width
+      // (with Phaser's RESIZE the canvas is always drawn 1:1; measured mid-resize, before Phaser has caught up, it would not seem so)
+      const sx         = scene.scale.scaleMode === (globalThis.Phaser?.Scale?.RESIZE ?? 5) ? 1 : r.width / phaserCanvas.width
 
-      // Horizontal centre follows bx
-      const px         = r.left + this.baseX * sx
+      // Horizontal centre follows bx (or the middle of the canvas, if that is where it was made)
+      const px         = this._centred ? r.left + r.width / 2 : r.left + this.baseX * sx
 
       // Vertical: bottom of the root (height R*2) touches the status bar top
       const statusBar  = document.getElementById('status-bar')
@@ -305,6 +309,14 @@ export default class Joystick {
         })
       }
       this._dirty = true
+      // A raised moon (elevateMoon, over an overlay) is fixed in pixels where the hub was; it goes back into the root for a moment
+      // to be measured where the hub is now, and up again. (Not one put elsewhere on purpose: { at }.)
+      if (this._hubElevated && !this._hubAt && !this._reElevating) {
+        this._reElevating = true
+        const z = Number(this._hubDom.style.zIndex) || 2000001
+        this.restoreMoon(); this.elevateMoon(z)
+        this._reElevating = false
+      }
     }
     this._reposition = _reposition
 
@@ -320,6 +332,15 @@ export default class Joystick {
     }
     document.addEventListener('fullscreenchange',       this._onFsChange)
     document.addEventListener('webkitfullscreenchange', this._onFsChange)
+    // ...and when the window changes size (a phone turned, the browser's bars, a split screen): the canvas is refitted after a moment
+    // (Phaser's own 'resize', once the canvas has been refitted to the new size)
+    this._onWinResize = () => {
+      if (!this._root.isConnected) { scene.scale.off('resize', this._onWinResize); removeEventListener('resize', this._onWinResize); return }      // (a newer joystick took over)
+      requestAnimationFrame(_reposition)
+      setTimeout(_reposition, 300)
+    }
+    scene.scale.on('resize', this._onWinResize)
+    addEventListener('resize', this._onWinResize)
 
     // -- Moon hub interactions ------------------------------------------------
     this._hubSwipeStartX    = 0
@@ -924,7 +945,7 @@ export default class Joystick {
   // z-index overlay (corraHarp.js's harp overlay, z-index:2000000), while
   // staying the exact same widget instance. Call hideDirections() alongside
   // this if the brooch shouldn't show through as well.
-  elevateMoon(zIndex = 2000001) {
+  elevateMoon(zIndex = 2000001, at = null) {      // at: { left, top } (px) to put it elsewhere while raised; default, where it is
     if (!this._hubDom || this._hubElevated) return
     const rect = this._hubDom.getBoundingClientRect()
     this._hubPrevStyle = {
@@ -932,20 +953,25 @@ export default class Joystick {
       left:     this._hubDom.style.left,
       top:      this._hubDom.style.top,
       zIndex:   this._hubDom.style.zIndex,
+      parent:   this._hubDom.parentNode,
+      next:     this._hubDom.nextSibling,
     }
+    document.body.appendChild(this._hubDom)      // out of _root while raised: _root's transform makes it the frame 'fixed' is measured in, and its own z-index would keep the hub under any overlay
     this._hubDom.style.position = 'fixed'
-    this._hubDom.style.left     = `${rect.left}px`
-    this._hubDom.style.top      = `${rect.top}px`
+    this._hubDom.style.left     = `${at?.left ?? rect.left}px`
+    this._hubDom.style.top      = `${at?.top ?? rect.top}px`
     this._hubDom.style.width    = `${rect.width}px`
     this._hubDom.style.height   = `${rect.height}px`
     this._hubDom.style.zIndex   = String(zIndex)
     this._hubElevated = true
+    this._hubAt = at
   }
 
   // Reverts elevateMoon(), handing the hub back to _reposition().
   restoreMoon() {
     if (!this._hubDom || !this._hubElevated) return
     const prev = this._hubPrevStyle || {}
+    if (prev.parent) prev.parent.insertBefore(this._hubDom, prev.next?.parentNode === prev.parent ? prev.next : null)          // back into _root
     this._hubDom.style.position = prev.position || 'absolute'
     this._hubDom.style.left     = prev.left     || ''
     this._hubDom.style.top      = prev.top      || ''
@@ -954,7 +980,73 @@ export default class Joystick {
     this._hubDom.style.height   = ''
     this._hubElevated  = false
     this._hubPrevStyle = null
+    this._hubAt = null
     this._reposition?.()
+  }
+
+  // -- The four buttons ----------------------------------------------------------
+  // Before the brooch is his, the way round is the old d-pad: four square buttons round the moon. setControls('buttons')
+  // swaps the hoop for them, and setControls('brooch') puts the hoop back (it is the default). While the buttons are
+  // up the hoop's touch pad is off, so there is nothing to turn.
+  _makeButtons() {
+    const R = this.radius, size = 40, off = R * G.HUB + size / 2 + 4
+    const ARROW = { up: 'M5 15l7-7 7 7', down: 'M5 9l7 7 7-7', left: 'M15 5l-7 7 7 7', right: 'M9 5l7 7-7 7' }
+    const AT = { up: [0, -off], down: [0, off], left: [-off, 0], right: [off, 0] }
+    this._controls  = 'brooch'
+    this._btnActive = null
+    this._btns = Object.keys(ARROW).map(dir => {
+      const b = document.createElement('div')
+      b._dir = dir
+      b.style.cssText = [
+        'position:absolute;z-index:3;box-sizing:border-box;',
+        `width:${size}px;height:${size}px;`,
+        `left:${(R + AT[dir][0] - size / 2).toFixed(1)}px;top:${(R + AT[dir][1] - size / 2).toFixed(1)}px;`,
+        'display:flex;align-items:center;justify-content:center;border-radius:8px;',
+        'background:rgba(8,8,8,0.82);border:1px solid rgba(212,175,55,0.55);',
+        'touch-action:none;pointer-events:none;opacity:0;transition:opacity 0.25s ease;',
+      ].join('')
+      b.innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="rgba(212,175,55,0.9)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="${ARROW[dir]}"/></svg>`
+      b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); b.setPointerCapture?.(e.pointerId); this._pressBtn(b) })
+      for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ev, () => this._releaseBtn(b))
+      this._root.appendChild(b)
+      return b
+    })
+  }
+  _pressBtn(b) {
+    if (this._btnActive && this._btnActive !== b) this._releaseBtn(this._btnActive)
+    this._btnActive = b
+    b.style.background = 'rgba(20,18,8,0.98)'; b.style.borderColor = 'rgba(245,208,96,1)'
+    this._setDir(DIR_DEG[b._dir])
+  }
+  _releaseBtn(b) {
+    if (this._btnActive !== b) return
+    this._btnActive = null
+    b.style.background = 'rgba(8,8,8,0.82)'; b.style.borderColor = 'rgba(212,175,55,0.55)'
+    this._setDir(null)
+  }
+  // 'brooch' (the hoop, the default) or 'buttons' (the four square buttons, before the brooch is his)
+  setControls(mode) {
+    const m = mode === 'buttons' ? 'buttons' : 'brooch'
+    if (this._controls === m) return
+    this._controls = m
+    this.reset()
+    this._applyVisibility()
+    this._dirty = true
+  }
+
+  // -- A close mark on the moon ----------------------------------------------------
+  // The pack lights an X on the moon while it is open and nothing is being looked at: the moon is its way out.
+  _makeCloseMark() {
+    const m = document.createElement('div')
+    m.style.cssText = 'position:absolute;inset:0;display:flex;align-items:center;justify-content:center;border-radius:50%;pointer-events:none;opacity:0;transition:opacity 0.16s ease;background:rgba(6,5,3,0.28);'
+    m.innerHTML = '<svg viewBox="0 0 24 24" width="62%" height="62%" fill="none" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18" stroke="#120d06" stroke-width="5.6"/><path d="M6 6l12 12M18 6L6 18" stroke="#f2e2a8" stroke-width="2.6"/></svg>'
+    this._hubDom.appendChild(m)
+    this._closeMark = m
+  }
+  setCloseMark(on) {
+    if (this._closeMark) this._closeMark.style.opacity = on ? '1' : '0'
+    const fs = document.getElementById('pgr-fullscreen-btn')                   // (its brackets would sit over the X, and take the tap)
+    if (fs) fs.style.visibility = on ? 'hidden' : ''
   }
 
   // -- Public API -----------------------------------------------------------
@@ -962,6 +1054,7 @@ export default class Joystick {
     this.force = 0
     this.angle = 0
     this._padMode = null
+    if (this._btnActive) this._releaseBtn(this._btnActive)
     this._setDir(null)
   }
 
@@ -976,8 +1069,11 @@ export default class Joystick {
   }
 
   _applyVisibility() {
-    this._canvas.style.opacity = (this._ringHidden || this._dirsHidden) ? '0' : '1'
-    this._pad.style.pointerEvents = this._dirsHidden ? 'none' : 'all'
+    const buttons = this._controls === 'buttons'
+    this._canvas.style.opacity = (this._ringHidden || this._dirsHidden || buttons) ? '0' : '1'
+    this._pad.style.pointerEvents = (this._dirsHidden || buttons) ? 'none' : 'all'
+    const on = buttons && !this._dirsHidden && !this._ringHidden
+    for (const b of this._btns || []) { b.style.opacity = on ? '1' : '0'; b.style.pointerEvents = on ? 'all' : 'none' }
   }
 
   // -- Tutorial highlight ------------------------------------------------------
@@ -1035,6 +1131,7 @@ export default class Joystick {
       document.removeEventListener('fullscreenchange',       this._onFsChange)
       document.removeEventListener('webkitfullscreenchange', this._onFsChange)
     }
+    if (this._onWinResize) { this.scene?.scale?.off?.('resize', this._onWinResize); removeEventListener('resize', this._onWinResize) }
     this._unbindAbove?.()
     if (this._root?.parentNode)   this._root.parentNode.removeChild(this._root)
     if (this._fsIcon?.parentNode) this._fsIcon.parentNode.removeChild(this._fsIcon)

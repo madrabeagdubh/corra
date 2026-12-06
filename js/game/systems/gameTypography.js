@@ -169,22 +169,24 @@ export function textStyleWrapped(variant, width, overrides = {}) {
 // -- Speaker colour lookup --
 export function speakerColor(speaker) {
   const map = {
-    // Off-white pastels, each tinted its speaker's colour (as ui/speakers.js INK). COLORS.queen etc. stay the
-    // saturated UI / name-label colours.
-    queen:          '#f3e6b8',   // pale gold
-    druid:          '#e0e0ee',   // pale lavender
+    // Pastels, each tinted its speaker's colour (as ui/speakers.js INK), and none near the player's cream-gold (a gap of
+    // 25 or more in CIE Lab). COLORS.queen etc. stay the saturated UI / name-label colours.
+    queen:          '#f7cf6e',   // pastel gold, deeper than the player's cream
+    druid:          '#cfcdf0',   // pastel lavender
     hero:           COLORS.hero,
-    spirit:         '#e6e6fb',   // pale periwinkle
-    bean_si:        '#e6e6fb',
-    skull:          '#e6ddd2',   // pale bone
-    skull_north:    '#e6ddd2',
-    skull_south:    '#e6ddd2',
-    villain:        '#f2d3c5',   // pale clay
+    spirit:         '#c7d0fa',   // pastel periwinkle
+    bean_si:        '#c7d0fa',
+    skull:          '#bccad0',   // moonlit bone
+    skull_north:    '#bccad0',
+    skull_south:    '#bccad0',
+    villain:        '#f2b49c',   // pastel clay
 
-    manannan: '#d8fff5',   // pastel teal-white — moonlight on deep water
+    manannan: '#c6f2ea',   // pastel teal — moonlight on deep water
     player:   '#f5ecc9',   // pale cream-gold (= INK.player in ui/speakers.js)
+    fearghas: '#a6e0b9',   // pastel mint (= INK.fearghas)
+    uathach:  '#f4b8a8',   // pastel coral (= INK.uathach)
   }
-  return map[speaker?.toLowerCase?.()] || '#dcebdc'   // any other NPC: pale sage
+  return map[speaker?.toLowerCase?.()] || '#d9c8f0'   // any other NPC: pastel lilac (= INK.npc)
 }
 
 export function speakerGlow(speaker) {
@@ -211,6 +213,8 @@ export function speakerColorEn(speaker) {
 
     manannan: '#6a8fa8',   // dim tide-grey — secondary to the Irish
     player:   '#b8a878',   // dim antique gold — secondary to the Irish
+    fearghas: '#7fa58b',   // dim mint
+    uathach:  '#b08a80',   // dim coral
   }
   return map[speaker?.toLowerCase?.()] || COLORS.english
 }

@@ -21,7 +21,7 @@ import { GameState } from '../../../systems/gameState.js'
 // What each thing looked at is shown as on the moonTile: a small glyph (cream, dark-edged), an eye only when
 // there is none. Scenes need not name them: checkLook picks by the zone's id.
 export const LOOK_KINDS = {
-  clothes: 'clothes', fire: 'fire', wood: 'wood', window: 'window', bed: 'bed', table: 'table', chest: 'chest', door: 'door', ficheall: 'board',
+  clothes: 'clothes', fire: 'fire', wood: 'wood', window: 'window', bed: 'bed', table: 'table', chest: 'chest', door: 'door', ficheall: 'board', stew: 'stew', knife: 'knife', vase: 'flower',
   tigh: 'house', balla: 'wall', cnoic: 'hills', sceacha: 'bush', gairdin: 'flower', carbad: 'chariot', cosan: 'path',
 }
 // Each glyph is the game's own graphic for the thing (its painted texture, a box shown as top over front), cut out
@@ -34,6 +34,7 @@ const RECIPES = {
   chest:   { box: ['seatFront', 'seatTopEmpty'] },
   wood:    { box: ['woodFront', 'woodTop'] },
   clothes: { parts: [{ n: 'prop_clothes' }] },
+  stew:    { parts: [{ n: 'prop_stew' }] },
   door:    { parts: [{ n: 'outDoor' }] },
   house:   { parts: [{ n: 'outHouse' }] },
   wall:    { parts: [{ n: 'outWallFront0' }] },
@@ -102,7 +103,19 @@ function board() {
     man(32, 32, '#e2bb4d', 5)
   })
 }
-const DRAWN = { fire, window: window_, board }
+// a knife: a horn handle, a brass bolster, the blade with its bright edge, aslant
+function knife() {
+  return glyph(g => {
+    g.translate(32, 32); g.rotate(-0.62); g.translate(-32, -32)
+    g.beginPath(); g.moveTo(26, 28); g.lineTo(52, 29); g.quadraticCurveTo(60, 31, 61, 33); g.quadraticCurveTo(52, 37, 26, 36); g.closePath()
+    edge(g, 5); g.fillStyle = '#d9d3c3'; g.fill()
+    g.beginPath(); g.moveTo(27, 34.5); g.lineTo(54, 34.5); g.lineWidth = 2; g.strokeStyle = '#8f8a80'; g.stroke()
+    g.beginPath(); g.roundRect(4, 27, 19, 10, 3); edge(g, 5); g.fillStyle = '#7a5131'; g.fill()
+    g.fillStyle = '#94673f'; g.fillRect(7, 29, 13, 2)
+    g.beginPath(); g.rect(22, 25, 5, 14); edge(g, 4); g.fillStyle = '#c9b27a'; g.fill()
+  })
+}
+const DRAWN = { fire, window: window_, board, knife }
 
 export function lookIcon(kind) {
   if (DRAWN[kind]) return CACHE[kind] || (CACHE[kind] = DRAWN[kind]())
@@ -155,6 +168,7 @@ export function checkLook(scene, opts = {}) {
     if (d < best && d <= zr) { best = d; near = z }
   }
   const mine = panel._card?.id?.startsWith('look:')
+  if (scene._knife?.armed?.()) { if (mine) panel.clearNotify(); return }      // the knife in his hand: the moon only cuts (effects/cutting.js)
   if (!near) { if (mine) panel.clearNotify(); return }
   if (panel._card && !mine) return
   const id = near.getData('id'), text = near.getData('text') || {}

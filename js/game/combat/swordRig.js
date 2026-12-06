@@ -22,9 +22,9 @@ const GRIP = [12, 12], GUARD_GAP = 2.8, GRIP_TO_TIP = 12.7
 
 // Scabbard on the hip away from the sword hand, the hilt leaning toward the
 // hand so it can be drawn across the body.
-export function rig(side, ps) {
+export function rig(side, ps, tilt = 35) {
   const px = SWORD_SCALE * ps / 16                  // tile widths per source pixel
-  const axisDeg = 90 + side * 35                    // from the mouth toward the scabbard's tip
+  const axisDeg = 90 + side * tilt                  // from the mouth toward the scabbard's tip (tilt: degrees off the vertical)
   const a = axisDeg * Math.PI / 180, u = [Math.cos(a), Math.sin(a)]
   const mouth = [-side * 0.3 * ps, -0.03 * ps]
   return {
@@ -37,18 +37,25 @@ export function rig(side, ps) {
 
 // Draw the scabbard and the sword. x, y: the player's feet on screen; w: the
 // row's tile width in px; ps: PLAYER_SCALE; side: -1 facing left, 1 right.
-export function drawHeldSword(ctx, img, { x, y, w, ps, side, pose }) {
-  const R = rig(side, ps)
+// fig (optional): { mouth: [x, y], floor } -- the scabbard hung from his own belt (PGR measures it on the
+// figure), tilted back only as far as keeps its tip above floor (his feet), whatever his height. Drawing the
+// sword, the blade's line goes over from there to the hand's.
+export function drawHeldSword(ctx, img, { x, y, w, ps, side, pose, fig = null }) {
+  const R0 = rig(side, ps)
   const H = w * 1.8 * ps
   const hx = x + side * w * 0.2 * ps, hy = y - H * 0.4            // the hand at rest
   const P = ([dx, dy]) => [hx + dx * w, hy + dy * w]
-  const mouth = P(R.mouth), s = R.px * w                          // s: screen px per source px
+  const s = R0.px * w                                             // s: screen px per source px
   const sheathK = pose == null ? 0 : pose.sheath
+  const L0 = (GRIP_TO_TIP + 1) * s
+  const tilt = fig ? Math.max(18, Math.min(58, Math.acos(Math.max(0, Math.min(1, (fig.floor - fig.mouth[1]) / L0))) * 180 / Math.PI)) : 35
+  const R = fig ? rig(side, ps, tilt) : R0
+  const mouth = fig ? fig.mouth : P(R0.mouth)
 
   // the scabbard: dark leather, a little lighter at the edge, a metal chape at the tip
   ctx.save()
   ctx.translate(mouth[0], mouth[1]); ctx.rotate(R.axisDeg * Math.PI / 180)
-  const L = (GRIP_TO_TIP + 1) * s, wd = Math.max(2, 2.6 * s)
+  const L = L0, wd = Math.max(2, 2.6 * s)
   ctx.fillStyle = '#3a2716'; ctx.fillRect(0, -wd / 2, L, wd)
   ctx.fillStyle = '#5a3d22'; ctx.fillRect(0, -wd / 2, L, Math.max(1, wd * 0.3))
   ctx.fillStyle = '#9a8a6a'; ctx.fillRect(L - wd * 0.9, -wd / 2, wd * 0.9, wd)
@@ -61,11 +68,15 @@ export function drawHeldSword(ctx, img, { x, y, w, ps, side, pose }) {
   let gx, gy, ang
   if (sheathK != null) {
     // in or partly out of the scabbard: along its axis, hidden past the mouth
-    ;[gx, gy] = P(R.gripAt(Math.max(0, Math.min(1, sheathK))))
-    ang = R.axisDeg
-    ctx.translate(mouth[0], mouth[1]); ctx.rotate(R.axisDeg * Math.PI / 180)
+    const k = Math.max(0, Math.min(1, sheathK))
+    const d = (GUARD_GAP + k * (GRIP_TO_TIP - GUARD_GAP)) * s, g1 = [mouth[0] - R.u[0] * d, mouth[1] - R.u[1] * d], g0 = P(R0.gripAt(k))
+    const b = fig ? k : 1, m0 = P(R0.mouth)                           // (drawing it: from the belt's line to the hand's)
+    gx = g1[0] + (g0[0] - g1[0]) * b; gy = g1[1] + (g0[1] - g1[1]) * b
+    ang = R.axisDeg + (R0.axisDeg - R.axisDeg) * b
+    const mx = mouth[0] + (m0[0] - mouth[0]) * b, my = mouth[1] + (m0[1] - mouth[1]) * b
+    ctx.translate(mx, my); ctx.rotate(ang * Math.PI / 180)
     ctx.beginPath(); ctx.rect(-4000, -4000, 4000, 8000); ctx.clip()   // keep only what's outside the mouth
-    ctx.rotate(-R.axisDeg * Math.PI / 180); ctx.translate(-mouth[0], -mouth[1])
+    ctx.rotate(-ang * Math.PI / 180); ctx.translate(-mx, -my)
   } else {
     ;[gx, gy] = P(pose.hand || [0, 0])
     ang = pose.angle ?? -90

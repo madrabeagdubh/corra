@@ -242,6 +242,7 @@ const MAPS = {
     exits: { east: 'skye_cladach' },
     spawn: { x: 30, y: 18 },
     extraEntries: { northwest: { x: 5, y: 6 } },    // from Fergus's yard (its south exit): dry ground by the lake, the path starts here
+    extraExits: { northwest: { tiles: [[3, 3], [4, 3], [5, 3], [6, 3]], destination: 'skye_tigh_amuigh', entryPoint: 'south' } },    // and back up it to the yard, where the path ends in the corner
     vista: 'skye_gairdin_n',    // the lake's far shore and the hills behind it, drawn beyond row 0, never entered
     build(n) {
       // ── Fergus's training ground (skye/skyeGairdin.js) ────────────────
@@ -796,6 +797,7 @@ for (const [name, m] of Object.entries(built)) {
   // Arrivals keep the row/column they crossed at (see LAND).
   if (m.def.vista !== true) for (const dir of ['north', 'south', 'east', 'west']) entries[dir] = ENTRIES[dir]
   Object.assign(entries, m.def.extraEntries)
+  Object.assign(exits, m.def.extraExits)          // (exits that are not a whole edge: a corner, a gap)
 
   const t = m.t
   const map = {

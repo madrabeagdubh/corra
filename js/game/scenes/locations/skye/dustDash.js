@@ -56,17 +56,18 @@ export function dustPuff(scene, box, drift = 0, count = 10) {
 // A quiet impact on wet ground (the fall at the landfall, in the rain): thin rings spreading flat along the
 // ground, each fainter and slower than the last. No dust -- nothing here to raise it.
 const RING = 0xdfe5e6
-export function impactRing(scene, box, count = 2) {
+export function impactRing(scene, box, count = 2, ms = 950) {      // ms: how long the first ring takes to spread and fade
   if (!box) return
   const W = Math.max(10, box.w * 1.5), H = W * 0.3         // flat: the ground seen from the side
   const LW = Math.max(1, box.w * 0.025)                    // the stroke scales with the ring, so it thins in then thickens out
   for (let i = 0; i < count; i++) {
-    scene.time.delayedCall(i * 170, () => {
+    const k = ms / 950
+    scene.time.delayedCall(i * 170 * k, () => {
       const e = scene.add.ellipse(box.x, box.y - box.h * 0.04, W, H)
         .setStrokeStyle(LW, RING, 1).setScrollFactor(0).setDepth(16).setScale(0.3).setAlpha(0.42 - i * 0.14)
       scene.tweens.add({
         targets: e, scale: 1.5 + i * 0.35, alpha: 0,
-        duration: 950 + i * 250, ease: 'Sine.easeOut',
+        duration: (950 + i * 250) * k, ease: 'Sine.easeOut',
         onComplete: () => e.destroy(),
       })
     })

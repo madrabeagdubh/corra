@@ -6,19 +6,21 @@
 // over the action (SkyeCaption), a lesson. The English beneath stays neutral:
 // it is the translation layer, not a voice.
 //
-//   inkFor('fearghas')        -> '#dff2e4'   (null for a speaker with no colour of their own)
+//   inkFor('fearghas')        -> '#a6e0b9'   (null for a speaker with no colour of their own)
 //   speakerOf(zone)         -> 'fearghas'    an encounter zone's speaker: its data 'speaker',
 //                                          else its id ('fearghas_rescue' -> 'fearghas'), else its sprite
-//   inkForZone(zone)        -> the colour, or null
+//   inkForZone(zone)        -> the colour; INK.npc for someone with none of their own; null when no one speaks (a sign)
 //
 // To give someone a colour: add them to INK (and, if their encounters are
-// known by sprite, to BY_GID).
+// known by sprite, to BY_GID). Everyone's is a pastel, and none comes near the player's cream-gold: you should
+// know the champion's voice from anyone else's at a glance (a gap of 25 or more in CIE Lab from INK.player).
 
 export const INK = {
-  fearghas:   '#dff2e4',   // pale mint: the Warden of the garden, steady and plain-spoken
-  uathach:  '#fbe3c8',   // pale peach: quick, bright, a little fierce
+  fearghas:   '#a6e0b9',   // pastel mint: the Warden of the garden, steady and plain-spoken
+  uathach:  '#f4b8a8',   // pastel coral: quick, bright, a little fierce
   narrator: '#d8e8f0',   // pale blue-white: the voice that is no one (hints, the sea crossings)
   player:   '#f5ecc9',   // pale cream-gold: the champion, in cards and captions alike
+  npc:      '#d9c8f0',   // pastel lilac: anyone else who speaks and has no colour of their own
 }
 
 // encounters known by their sprite (Skye's figures: skyeScene SKYE_GID)
@@ -38,4 +40,4 @@ export function speakerOf(zone) {
   } catch (_) { return null }
 }
 
-export const inkForZone = zone => inkFor(speakerOf(zone))
+export const inkForZone = zone => { const who = speakerOf(zone); return who ? (inkFor(who) || INK.npc) : null }

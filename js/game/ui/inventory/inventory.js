@@ -6,7 +6,7 @@
 //   0  rightHand  deasóg      1  leftHand  ciotóg      2  armor  corp
 //   3  head       ceann       4  neck      muineál
 //   5-24          the pack (the brat): 5 wide, 4 deep, index = 5 + row*5 + col
-//   25 finger     méar
+//   25 finger     méar       26 cloak  brat (the one he wears: effects/brat.js)
 //
 // Most things take one cell of the pack. Long things (h: 2 -- bows, swords)
 // stand two cells tall: the item is kept at its top cell and the cell below is
@@ -17,7 +17,7 @@ export const PACK_START = 5
 export const PACK_COLS  = 5
 export const PACK_ROWS  = 4
 export const PACK_END   = PACK_START + PACK_COLS * PACK_ROWS     // 25, exclusive
-export const EQUIP_SLOTS = { rightHand: 0, leftHand: 1, armor: 2, head: 3, neck: 4, finger: 25 }
+export const EQUIP_SLOTS = { rightHand: 0, leftHand: 1, armor: 2, head: 3, neck: 4, finger: 25, cloak: 26 }
 
 const heightOf = (item) => (item?.h === 2 ? 2 : 1)
 
@@ -27,7 +27,7 @@ export default class Inventory {
     this.rows = PACK_ROWS
     // accessory1/2 are the old names of the head and neck slots
     this.equipSlots = { ...EQUIP_SLOTS, accessory1: 3, accessory2: 4 }
-    this.totalSlots = 26
+    this.totalSlots = 27
     this.inventoryStartIndex = PACK_START
     this.slots = new Array(this.totalSlots).fill(null)
   }

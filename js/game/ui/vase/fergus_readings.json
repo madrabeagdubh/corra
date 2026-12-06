@@ -1,0 +1,251 @@
+{
+  "_readme": "Fergus's vase readings, plain English. A reading is assembled in the order given in assembly. Tokens: {lead} = commonest flower (plural, lower case, e.g. daisies), {leadOne} = singular (a daisy), {second} = second commonest (plural), {n} = number of stems. Everything is kept general, like a magazine page, and never predicts anything real. Irish comes later.",
+
+  "assembly": {
+    "order": ["candle.begin", "count", "omen", "forecast", "second", "pair (if any, replaces second)", "gag (if any, replaces omen)", "shape", "lucky", "signoff"],
+    "lead": "the flower with most stems; on a tie, the tallest; on a tie again, the one nearest the middle of the jug",
+    "domain": {
+      "daisy": "home", "knapweed": "love", "trefoil": "work", "scabious": "health",
+      "harebell": "dream", "foxglove": "warning", "thistle": "standing", "ragwort": "journey"
+    },
+    "mood": "score each stem: daisy, knapweed, trefoil +1; thistle, ragwort, foxglove -1; harebell, scabious 0. Total 2 or more = bright; -2 or less = cautious; anything between = mixed. The mood picks which forecast line is used.",
+    "length": "about 5 short sentences. Keep to one forecast, one omen, one piece of advice, one lucky thing.",
+    "determinism": "the same bouquet always gets the same reading on the same day; seed any choice between variants with the bouquet itself and the day, so it feels like logic, not dice."
+  },
+
+  "candle": {
+    "_note": "The candle on the table is the 'I'm ready' control and the day's limit. Three readings a day = three candle stubs. Each reading burns a stub; at dawn it is replaced.",
+    "prompt_unlit": [
+      "Happy with it? Light the candle and I'll have a look.",
+      "When it feels finished, the candle's the thing.",
+      "Take your time. The flowers aren't going anywhere. When you're ready, light the candle."
+    ],
+    "lit": [
+      "Right then. Hush. I do this better in the half-light.",
+      "Ah. There we are.",
+      "Let me see what you've done."
+    ],
+    "reading_intro": [
+      "Now. The flame is leaning toward the {lead}, which tells me nothing at all, but it looks impressive.",
+      "Stay still. It's the draught that does it, but I like the effect.",
+      "The wick is steady. A good sign for the wick, anyway."
+    ],
+    "flame_note": "Optional: lean the flame toward the lead flower; make it gutter once for foxglove or thistle; steady for daisy or trefoil.",
+    "stubs_left_2": [
+      "Two more today. Don't spend them all before supper.",
+      "That leaves two. Spend them wisely."
+    ],
+    "stubs_left_1": [
+      "One left for today. Make it count.",
+      "A single stub left. I'd save it for something worth reading."
+    ],
+    "exhausted": [
+      "That's the candle done for today. A trick done too often becomes a lie. Come back tomorrow.",
+      "No more candle, I'm afraid. Rearrange them if you like, but you'll have to wait for the reading.",
+      "Three is plenty for one day. Ask me about any flower you like, though. That never runs out."
+    ]
+  },
+
+  "count": {
+    "empty": [
+      "A jug of nothing. Possibly the best advice I've had all week.",
+      "You've left it empty. Brave. The jug is paying attention."
+    ],
+    "sparse": [
+      "An economical hand. Few flowers, so each has to say something.",
+      "Just {n}. Every stem here is doing real work."
+    ],
+    "modest": [
+      "A bunch that knows its limits.",
+      "A fair few. Enough to talk about, not enough to hide behind."
+    ],
+    "lavish": [
+      "You couldn't leave one out, could you?",
+      "A full jug. Either you're generous or you couldn't decide. Both are fine."
+    ]
+  },
+
+  "omen": {
+    "_note": "What the lead flower suggests. Three variants each.",
+    "daisy": [
+      "Daisies open at dawn and shut at dusk. Steady habits will do you more good than grand plans.",
+      "The daisy keeps its face to the sun. Good company is the surest thing near you.",
+      "Daisies grow wherever they're stepped on. Small kindnesses come back to you."
+    ],
+    "knapweed": [
+      "The knapweed is a thistle with no spines. Something that looks hard will turn out gentle.",
+      "Knapweed holds its shape all winter, black and tough. A wish held quietly is stronger than one announced.",
+      "Knapweed is a flower people have used to ask questions of the heart. Someone is thinking of you."
+    ],
+    "trefoil": [
+      "Bird's-foot-trefoil makes the ground better for whatever grows after it. Steady work now pays later.",
+      "The trefoil feeds butterflies and bees and never makes a fuss. A modest effort goes a long way.",
+      "Trefoil spreads where grass is thin. A bare patch in your life is about to fill in."
+    ],
+    "scabious": [
+      "The scabious was a healer's plant long before anyone wrote it down. Rest is a medicine this week.",
+      "Scabious flowers late, when other things are done. A slow recovery is still a recovery.",
+      "Scabious draws the bees at summer's end. Look after yourself and others will gather."
+    ],
+    "harebell": [
+      "The harebell nods in the wind and never snaps. Bend a little and nothing breaks.",
+      "Harebells grow where nobody plants them. Something unplanned is on its way.",
+      "The harebell rings at the lightest breath. Listen to small things this week."
+    ],
+    "foxglove": [
+      "Foxglove is beautiful and it's a warning in the same stalk. Not everything lovely is for touching.",
+      "The foxglove stands tallest in the field. Someone will draw attention to you. Decide whether you want it.",
+      "Foxglove heals and harms in the same dose. Moderation is the whole trick."
+    ],
+    "thistle": [
+      "The thistle keeps its guard up, and for good reason. Defend what matters and let the rest go.",
+      "A thistle earns its place by being awkward. A little stubbornness is no vice this week.",
+      "Thistles come up whether you ask them or not. Something you didn't plan is rooting itself."
+    ],
+    "ragwort": [
+      "Ragwort grows in any place that's been left alone. A neglected thing is ready for a second chance.",
+      "Farmers curse the ragwort and it thrives regardless. You have more staying power than you think.",
+      "They say the fairies ride the ragwort. A journey is nearer than it looks."
+    ],
+    "flock": [
+      "A crowd of {lead}. You've made a point of them, and I take the point.",
+      "Plenty of {lead}. When someone leans that hard on one flower, they're telling me something.",
+      "{n} stems and so many of them {lead}. You know your mind."
+    ]
+  },
+
+  "forecast": {
+    "_note": "One line per domain per mood. The domain comes from the lead flower; the mood from the whole bouquet. Plain, general, magazine-style.",
+    "home": {
+      "bright": "At home, things settle. Expect a quiet evening that you'll remember more than the busy ones.",
+      "mixed": "Home is mostly fine. One small repair you've put off will want attention before the week is out.",
+      "cautious": "Home is a bit crowded this week. Give everyone a little more room than they ask for."
+    },
+    "love": {
+      "bright": "In matters of the heart, a kind word at the right moment does more than a speech. Say it.",
+      "mixed": "The heart is undecided. Someone close is waiting to be asked how they really are.",
+      "cautious": "The heart wants one thing and the head another. Let one of them go first, and don't interrupt."
+    },
+    "work": {
+      "bright": "At your work, a job you've been quietly doing is about to be noticed.",
+      "mixed": "Work is steady rather than thrilling. Finish what you've started before taking on something new.",
+      "cautious": "At your work, a shortcut looks tempting. Take the long way, and you'll be glad you did."
+    },
+    "health": {
+      "bright": "You're stronger than you feel. A good meal and an early night will prove it.",
+      "mixed": "Aches may come and go. Rest when the body asks, not when you've run out of excuses.",
+      "cautious": "Don't push through. If something has been bothering you, tell someone before it grows."
+    },
+    "dream": {
+      "bright": "Dreams will be vivid and kind. Pay attention to the one you almost forget.",
+      "mixed": "Odd dreams this week. Not omens, only the mind tidying up. Write one down.",
+      "cautious": "Sleep may be restless. Keep a window open and don't read anything into it."
+    },
+    "warning": {
+      "bright": "A warning, but a friendly one. Something that's looking good is only slightly overripe.",
+      "mixed": "Be careful with a promise you're about to make. Say it only if you mean to keep it.",
+      "cautious": "Be careful what you accept this week. Not everything that is offered is a gift."
+    },
+    "standing": {
+      "bright": "Your name is in good standing. A neighbour will speak well of you without being asked.",
+      "mixed": "Your pride and your good sense are arguing. Let good sense take the last word.",
+      "cautious": "Someone will test your patience. Hold your ground and keep your temper, in that order."
+    },
+    "journey": {
+      "bright": "A journey is coming, short or long. The roads are kind and the weather will hold.",
+      "mixed": "Plans for travel may change. Go with the change; the second road is often better.",
+      "cautious": "Journeys are best postponed this week. If you must go, carry something red."
+    }
+  },
+
+  "second": {
+    "_note": "One short line from the second most common flower (skip if none, or if a pair line is used). It colours the forecast.",
+    "daisy": "A few daisies at the edge soften it. Something ordinary will turn out to matter.",
+    "knapweed": "Knapweed at the side. Someone is wishing you well from a distance.",
+    "trefoil": "A little trefoil in there. Patience pays off.",
+    "scabious": "Scabious. Rest, and the rest follows.",
+    "harebell": "Harebells at the edge. Listen for something said quietly.",
+    "foxglove": "The foxglove at the back says to watch your step, though not to stop walking.",
+    "thistle": "A thistle in the mix. Expect a little prickliness from someone, and let it go.",
+    "ragwort": "Ragwort behind it. Something unwanted turns out to be useful."
+  },
+
+  "pairs": [
+    { "a": "thistle", "b": "harebell", "line": "A thistle and a harebell. Two Scotsmen at a ceilidh. Expect singing, and one argument about who started it." },
+    { "a": "foxglove", "b": "harebell", "line": "Foxglove and harebell. The fairies have two names between them in these flowers. Mind the dark corners." },
+    { "a": "ragwort", "b": "foxglove", "line": "Ragwort and foxglove. The fairy horse and the fairy thimble. Somebody is dressing up for a night out." },
+    { "a": "daisy", "b": "knapweed", "line": "Daisy and knapweed. Both have been used to ask about love, one by pulling petals and the other by wishing. Someone is hoping." },
+    { "a": "daisy", "b": "ragwort", "line": "Daisy beside ragwort. The daisy chains kept the fairies off; the ragwort is their horse. A ward set next to the stable door." },
+    { "a": "knapweed", "b": "thistle", "line": "Knapweed beside thistle. They look alike until you touch them. The knapweed is the thistle that lost its temper and then its spines." },
+    { "a": "knapweed", "b": "scabious", "line": "Knapweed and scabious. Old healers mixed these two for bites and stings. A medicine cabinet in a jug." },
+    { "a": "scabious", "b": "foxglove", "line": "Scabious and foxglove. A cure and a poison, side by side. It all depends on the dose." },
+    { "a": "thistle", "b": "ragwort", "line": "Thistle and ragwort. The two plants every farmer curses, both doing very well. Good for you." },
+    { "a": "daisy", "b": "foxglove", "line": "Daisy and foxglove. The smallest and the tallest. A child standing beside a king, perfectly at ease." },
+    { "a": "trefoil", "b": "daisy", "line": "Trefoil and daisy. The meadow floor, with no airs. An honest pairing." },
+    { "a": "all", "b": "all", "line": "All eight kinds. The whole meadow. Either you're thorough or you couldn't decide. I can't tell, and that's rather good." }
+  ],
+
+  "gags": {
+    "lone_thistle": "One thistle, and nothing Scottish near it. A touch Scottish, wouldn't you say? The one true Scotsman.",
+    "lone_foxglove": "A single foxglove. Some say it's unlucky indoors. I've kept one on that table for years and I'm still here.",
+    "lone_ragwort": "Just the ragwort. The fairies will want their horse back, so keep an eye on the door.",
+    "lone_daisy": "One daisy. Modest. It says: I'll do, and I'll do very well.",
+    "lone_knapweed": "A single knapweed. Hardheads, they call it. I think it was named by a man who'd met my brother."
+  },
+
+  "shape": {
+    "tight": [
+      "You keep them close. Fine, keep your own counsel this week.",
+      "Packed tight. A guarded hand, and a sensible one."
+    ],
+    "loose": [
+      "You let them breathe. So should you.",
+      "Loose and easy. Take that as advice."
+    ],
+    "tall_back": [
+      "Tall ones at the back, low ones in front. Let the tall one go first this week; you'll be glad of the shelter.",
+      "The tallest at the back. A sensible arrangement, and a sensible way to spend the days ahead."
+    ],
+    "leans": [
+      "It all leans one way, toward the window. Take the hint: get outdoors.",
+      "The whole bunch leans toward the door. Something is calling you out."
+    ],
+    "gap": [
+      "You left a gap in the middle. I like a gap. Leave room in your week for something unplanned.",
+      "A space in the middle. Don't fill every hour."
+    ]
+  },
+
+  "lucky": {
+    "_note": "A magazine-style closing detail. Pick one from each list, seeded by the bouquet and the day.",
+    "hour": ["dawn", "mid-morning", "noon", "mid-afternoon", "dusk", "just after dark"],
+    "colour": ["purple", "yellow", "white", "blue", "green", "red thread"],
+    "thing": [
+      "a stone in your pocket", "a bowl of something warm", "a letter you haven't answered",
+      "the first thing you hear at the door", "a neighbour's advice", "an open window"
+    ],
+    "templates": [
+      "Lucky hour: {hour}. Lucky colour: {colour}. Lucky thing: {thing}.",
+      "Your best hour is {hour}, your colour is {colour}, and keep {thing} close."
+    ]
+  },
+
+  "signoff": [
+    "That's what the jug says. Take it for entertainment, and a little for advice.",
+    "There now. Half of it will come true, as with all of these.",
+    "Don't take it too seriously. But don't take it too lightly either.",
+    "The flame's steady. That's the reading. Well done with the flowers.",
+    "Nothing in that you couldn't have worked out yourself. But you did make the bouquet.",
+    "A good bunch. I'll keep it on the table, if you don't mind."
+  ],
+
+  "returns": {
+    "_note": "When he sees the vase again, before any reading. Compare with the last arrangement.",
+    "unchanged": "The same bunch as before. A creature of habit, or a lazy one. Either is allowed.",
+    "swapped_one": "You've changed the {changed}. Tell me why. I'll pretend I'm not curious.",
+    "added": "More stems since I last looked. Greed, or ambition? Maybe both.",
+    "removed": "Fewer than before. Editing is a skill. I admire it.",
+    "reordered": "The same flowers in a different order. A new tune from the old notes.",
+    "all_new": "Entirely new, I see. A change of heart. I'm the last man to complain."
+  }
+}

@@ -171,6 +171,26 @@ export const ITEM_DEFS = {
     color: 0xB07A3A
   },
 
+  // Fergus's old cloak, from its peg by his door: given the first time out (tighAmuigh.js). Worn outdoors and underground, off
+  // in a place of hospitality; drawn on him by effects/brat.js. (The text is a draft.)
+  brat: {
+    id: 'brat',
+    defGa: 'an brat',
+    defEn: 'the cloak',
+    art: 'brat',                             // (no picture on the item sheet: itemArt.js draws one)
+    type: 'clothing',
+    subtype: 'cloak',
+    nameEn: 'Cloak',
+    nameGa: 'Brat',
+    descEn: "Fergus's old cloak. Undyed wool, fringed, with a hood.",
+    descGa: 'Seanbhrat Fhearghais. Olann gan dath, le frainse agus cochall.',
+    stats: {},
+    equipSlot: 'cloak',
+    allowedSlots: [26],
+    actions: ['equip', 'drop'],
+    color: 0x6E6455
+  },
+
   currach: {
     id: 'currach',
     defGa: 'an curach',
@@ -189,6 +209,38 @@ export const ITEM_DEFS = {
     color: 0x8B4513
   }
 };
+
+// The garden's flowers, cut with the knife (effects/cutting.js) and picked up off the ground: one kind to a stack, for the
+// jug on Fergus's table (ui/vase). Their pictures are the garden's own plants (itemArt.js 'blath:'). (The text is a draft.)
+const FLOWER_ITEMS = [
+  // [species, nameGa, defGa, nameEn]
+  ['noinin',    'Nóinín mór',       'an nóinín mór',       'Ox-eye daisy'],
+  ['buachalan', 'Buachalán buí',    'an buachalán buí',    'Ragwort'],
+  ['crobhein',  'Crobh éin',        'an crobh éin',        "Bird's-foot trefoil"],
+  ['mearacan',  'Méaracán gorm',    'an méaracán gorm',    'Harebell'],
+  ['odhrach',   'Odhrach bhallach', 'an odhrach bhallach', "Devil's-bit scabious"],
+  ['minscoth',  'Mínscoth',         'an mhínscoth',        'Knapweed'],
+  ['lusmor',    'Lus mór',          'an lus mór',          'Foxglove'],
+  ['iur',       'Craobh iúir',      'an chraobh iúir',     'Yew sprig'],           // (the back garden: under the yew, berries and all)
+]
+for (const [sp, nameGa, defGa, nameEn] of FLOWER_ITEMS) {
+  ITEM_DEFS['blath_' + sp] = {
+    id: 'blath_' + sp,
+    defGa, defEn: 'the ' + nameEn.toLowerCase(),
+    art: 'blath:' + sp,
+    type: 'flower',
+    subtype: sp,
+    nameGa, nameEn,
+    descEn: 'Cut in the garden.',
+    descGa: 'Bainte sa ghairdín.',
+    stackable: true,
+    maxStack: 12,
+    quantity: 1,
+    allowedSlots: [],
+    actions: ['drop'],
+    color: 0xC8B070,
+  }
+}
 
 export function createItem(itemId, quantity = null) {
   const def = ITEM_DEFS[itemId];

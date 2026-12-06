@@ -167,7 +167,8 @@ export default class Player {
     const weapon = this.inventory.getItem(0);
     this.setEquipmentVisible('weapon', !!(weapon && weapon.id === 'simple_bow'));
     const armor = this.inventory.getItem(2);
-    this.setArmorVisible(!!(armor && armor.type === 'armor'));
+    const leineDev = typeof location !== 'undefined' && new URLSearchParams(location.search).get('leine') === '1'      // (dev: ?leine=1, his armour off everywhere)
+    this.setArmorVisible(!!(armor && armor.type === 'armor') && !leineDev);
 
     console.log('Player stats updated:', this.stats);
     console.log(`HP: ${this.currentHP}/${this.maxHP}, Speed: ${this.stats.speed}, Step: ${this.stepDuration}ms`);
@@ -375,6 +376,7 @@ export default class Player {
     const n = Math.hypot(dx, dy);
     this._blockedKey = this._rawKey;
     this._bump = { t: 0, dx: dx / n, dy: dy / n, x: this.startX, y: this.startY };
+    this._faceTo = [Math.sign(dx), Math.sign(dy)];      // (he turns to it: pgrPlayerBoat.js)
   }
 
   startNewStep(joystick) {

@@ -31,6 +31,7 @@ export const SLOT_WORDS = {
   finger:    { ga: 'Méar',    en: 'finger',     onGa: 'ar mo mhéar',    onEn: 'on my finger' },
   rightHand: { ga: 'Deasóg',  en: 'right hand', onGa: 'i mo dheasóg',   onEn: 'in my right hand' },
   leftHand:  { ga: 'Ciotóg',  en: 'left hand',  onGa: 'i mo chiotóg',   onEn: 'in my left hand' },
+  cloak:     { ga: 'Brat',    en: 'cloak',      onGa: 'ar mo ghuaillí', onEn: 'on my shoulders' },
 }
 const SECTION = {
   orm:    { ga: 'Orm',          en: 'on me' },
@@ -67,8 +68,10 @@ const SLOT_POS = {                                  // [x, y, side]
   head:      [SLOT_X.L, SLOT_ROWS[0], 'L'], neck:     [SLOT_X.R, SLOT_ROWS[0], 'R'],
   armor:     [SLOT_X.L, SLOT_ROWS[1], 'L'], finger:   [SLOT_X.R, SLOT_ROWS[1], 'R'],
   rightHand: [SLOT_X.L, SLOT_ROWS[2], 'L'], leftHand: [SLOT_X.R, SLOT_ROWS[2], 'R'],
+  cloak:     [(STAGE_W - SLOT) / 2, 24, 'T'],          // (for now: over his head, its name beside it, till the pack is reworked)
 }
 const FIG = { x: 80, y: 30, w: 230, h: 214 }       // the champion stands in here (and things dropped on it are worn)
+const CLOAK_ROOM = 52                               // (for now: the champion stands this much lower, under the cloak's slot)
 const STATS_Y = 248
 const AGAM_Y = 294
 const BRAT_Y = 322
@@ -81,10 +84,10 @@ const STAGE_H = LINE_Y + 52
 // where each slot's thread meets the champion, as a fraction of the sprite box
 const BODY = {
   head: [0.5, 0.2], neck: [0.5, 0.33], armor: [0.5, 0.5],
-  finger: [0.64, 0.64], rightHand: [0.35, 0.64], leftHand: [0.65, 0.67],
+  finger: [0.64, 0.64], rightHand: [0.35, 0.64], leftHand: [0.65, 0.67], cloak: [0.6, 0.31],
 }
 // each slot rings its own harp note when something goes on (D pentatonic)
-const NOTE = { rightHand: 293.66, leftHand: 369.99, armor: 440, neck: 493.88, head: 587.33, finger: 659.25 }
+const NOTE = { rightHand: 293.66, leftHand: 369.99, armor: 440, neck: 493.88, head: 587.33, finger: 659.25, cloak: 739.99 }
 const GLYPH = {
   head:   'M12 4a5 5 0 1 1 0 10a5 5 0 1 1 0-10z M5 21c1-4 4-6 7-6s6 2 7 6',
   neck:   'M5 8c0 6.5 3 10 7 10s7-3.5 7-10 M3.5 8h3 M17.5 8h3',
@@ -92,6 +95,7 @@ const GLYPH = {
   finger: 'M12 10a5 5 0 1 1 0 10a5 5 0 1 1 0-10z M10 7l2-2.5 2 2.5',
   rightHand: 'M9 20v-7l-2-3 1-1 2 2V5a1 1 0 0 1 2 0v5-6a1 1 0 0 1 2 0v6-5a1 1 0 0 1 2 0v6-4a1 1 0 0 1 2 0v8c0 3-2 5-5 5z',
   leftHand:  'M15 20v-7l2-3-1-1-2 2V5a1 1 0 0 0-2 0v5-6a1 1 0 0 0-2 0v6-5a1 1 0 0 0-2 0v6-4a1 1 0 0 0-2 0v8c0 3 2 5 5 5z',
+  cloak:  'M12 3c-2.8 0-4.2 2.2-4.2 4.6L5 20h14L16.2 7.6C16.2 5.2 14.8 3 12 3z M9.6 8.6c1.4 1 3.4 1 4.8 0 M12 11v9',
 }
 const STAT_ICON = {
   health:  'M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z',
@@ -193,14 +197,16 @@ export default class InventoryView {
 
     // the six slots
     this.slotEls = {}
-    for (const [name, [x, y]] of Object.entries(SLOT_POS)) {
+    for (const [name, [x, y, side]] of Object.entries(SLOT_POS)) {
       const box = el('div', [
         `position:absolute;left:${x}px;top:${y}px;width:${SLOT}px;height:${SLOT}px;box-sizing:border-box;`,
         'display:flex;align-items:center;justify-content:center;border-radius:12px;',
         SLOT_CSS,
         'transition:box-shadow 0.12s,opacity 0.12s,background 0.12s;',
       ].join(''), stage, { 'data-slot': name })
-      const label = el('div', `position:absolute;left:${x + SLOT / 2 - 55}px;top:${y + SLOT + 2}px;width:110px;text-align:center;pointer-events:none;transition:opacity 0.12s;`, stage)
+      const label = side === 'T'                    // (over his head: its name beside it, not under it)
+        ? el('div', `position:absolute;left:${x + SLOT + 6}px;top:${y + 14}px;width:90px;text-align:left;pointer-events:none;transition:opacity 0.12s;`, stage)
+        : el('div', `position:absolute;left:${x + SLOT / 2 - 55}px;top:${y + SLOT + 2}px;width:110px;text-align:center;pointer-events:none;transition:opacity 0.12s;`, stage)
       el('div', `font-size:${T.slot}px;line-height:1.05;color:${IRISH};`, label).textContent = SLOT_WORDS[name].ga
       el('div', `font-family:${FONTS.english};font-size:${T.slotEn}px;line-height:1.15;color:${ENG};`, label, { 'data-en': '1' }).textContent = SLOT_WORDS[name].en
       this.slotEls[name] = { box, label }
@@ -259,20 +265,15 @@ export default class InventoryView {
     this.cardEl.addEventListener('pointerdown', e => e.stopPropagation())
   }
 
-  // loot window: the tabs are hidden (the menu hub), and the band they leave carries one way out, a close mark
-  _lootBar(on) {
-    if (!on) { this._lootBarEl?.remove(); this._lootBarEl = null; return }
-    if (this._lootBarEl) return
-    const bar = this._lootBarEl = el('div', 'position:fixed;left:0;top:0;width:100%;height:54px;z-index:1000003;background:linear-gradient(#0c0a06,#14110a);border-bottom:1px solid rgba(212,175,55,0.3);display:flex;align-items:center;justify-content:flex-end;padding-right:12px;box-sizing:border-box;touch-action:none;', document.body)
-    const x = el('div', 'width:40px;height:40px;border-radius:50%;border:1.5px solid rgba(212,175,55,0.7);display:flex;align-items:center;justify-content:center;cursor:pointer;', bar)
-    x.appendChild(svgIcon('M6 6l12 12M18 6L6 18', 20, GOLD, 2))
-    x.addEventListener('pointerup', (e) => { e.stopPropagation(); this.scene._menuHub?.close?.() })
-    if (!document.getElementById('inv-loot-css')) {
-      const st = document.createElement('style'); st.id = 'inv-loot-css'
-      st.textContent = '@keyframes lootPulse{0%,100%{box-shadow:0 0 0 0 rgba(212,175,55,0)}50%{box-shadow:0 0 14px 4px rgba(212,175,55,0.65)}}'
-      document.head.appendChild(st)
-    }
+  // loot window: the pulse on the slot a thing will go to (the way out is the moon, which wears an X: _moonMark)
+  _lootCss() {
+    if (document.getElementById('inv-loot-css')) return
+    const st = document.createElement('style'); st.id = 'inv-loot-css'
+    st.textContent = '@keyframes lootPulse{0%,100%{box-shadow:0 0 0 0 rgba(212,175,55,0)}50%{box-shadow:0 0 14px 4px rgba(212,175,55,0.65)}}'
+    document.head.appendChild(st)
   }
+  // The moon is the pack's close button: it wears an X while the pack is open and no card is up (a card has its own say).
+  _moonMark() { this.scene.joystick?.setCloseMark?.(this.isOpen && !this._card) }
 
   // loot window: one tap puts the thing on (or into the pack): it lifts off and flies to its place
   _lootTap(src, item, from) {
@@ -305,7 +306,8 @@ export default class InventoryView {
     this.isOpen = true
     const loot = !!this.scene.lootMode
     this.scene._menuHub?.lock?.(loot)
-    this._lootBar(loot)
+    this._lootCss()
+    this._moonMark()
     this.root.style.display = 'block'
     this._layout()
     this.render()
@@ -318,7 +320,7 @@ export default class InventoryView {
   close() {
     this.isOpen = false
     this.scene._menuHub?.lock?.(false)
-    this._lootBar(false)
+    this._moonMark()
     this._cancelDrag()
     this.closeCard(true)
     saveInventory(this.inv)
@@ -343,7 +345,7 @@ export default class InventoryView {
     const tabs   = document.getElementById('gameMenuHub')?.firstElementChild?.getBoundingClientRect()
     const status = document.getElementById('status-bar')?.getBoundingClientRect()
     const brooch = document.getElementById('dpad-root')?.getBoundingClientRect()
-    const top    = tabs && tabs.height ? tabs.bottom : 54
+    const top    = this.scene.lootMode ? 0 : (tabs && tabs.height ? tabs.bottom : 54)      // (the loot window has no tabs and no band: the moon closes it)
     const bottom = status && status.height ? status.top : window.innerHeight
     this.root.style.top = `${top}px`
     this.root.style.bottom = `${window.innerHeight - bottom}px`
@@ -414,7 +416,7 @@ export default class InventoryView {
       this.champImg.src = c.toDataURL()
       this._champKey = key
     }
-    const x = FIG.x + (FIG.w - w) / 2, y = Math.max(FIG.y - 6, FIG.y + (FIG.h - 30 - h) / 2)
+    const x = FIG.x + (FIG.w - w) / 2, y = Math.max(FIG.y - 6, FIG.y + (FIG.h - 30 - h) / 2) + CLOAK_ROOM
     Object.assign(this.champImg.style, { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` })
     Object.assign(this.feet.style, { left: `${x + w / 2 - 60}px`, top: `${y + h - 14}px` })
     this._champRect = { x, y, w, h }
@@ -428,10 +430,10 @@ export default class InventoryView {
     for (const [name, [x, y, side]] of Object.entries(SLOT_POS)) {
       const [fx, fy] = BODY[name]
       const bx = r.x + r.w * fx, by = r.y + r.h * fy
-      const sx = side === 'L' ? x + SLOT : x, sy = y + SLOT / 2
+      const sx = side === 'T' ? x + SLOT / 2 : side === 'L' ? x + SLOT : x, sy = side === 'T' ? y + SLOT : y + SLOT / 2
       const mx = side === 'L' ? sx + 22 : sx - 22
       const p = document.createElementNS(SVGNS, 'path')
-      p.setAttribute('d', `M${sx} ${sy} L${mx} ${sy} L${bx} ${by}`)
+      p.setAttribute('d', side === 'T' ? `M${sx} ${sy} L${bx} ${by}` : `M${sx} ${sy} L${mx} ${sy} L${bx} ${by}`)
       p.setAttribute('fill', 'none'); p.setAttribute('stroke', GOLD); p.setAttribute('stroke-opacity', '0.3'); p.setAttribute('stroke-width', '1')
       this.leaders.appendChild(p)
       const dot = document.createElementNS(SVGNS, 'circle')
@@ -1042,6 +1044,7 @@ export default class InventoryView {
 
   openCard(src, item) {
     this._card = { src, item }
+    this._moonMark()
     const c = this.cardEl
     c.innerHTML = ''
     el('div', 'align-self:center;width:40px;height:4px;border-radius:2px;background:rgba(232,223,192,0.25);flex-shrink:0;', c)
@@ -1116,6 +1119,7 @@ export default class InventoryView {
   closeCard(instant = false) {
     if (!this._card) return
     this._card = null
+    this._moonMark()
     this.cardShade.style.display = 'none'
     this.line.style.visibility = ''
     this.cardEl.style.transform = 'translateY(30%)'

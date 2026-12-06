@@ -8,6 +8,7 @@
 // works untouched. Class statics are reached via pgr.constructor.
 
 import { drawHeldSword } from '../../combat/swordRig.js'
+import { brat } from '../brat.js'
 
 export function loadBoatImage(pgr, imgElement) {
     const c   = document.createElement('canvas')
@@ -35,7 +36,25 @@ export function setBoatActive(pgr, active) {
 // phase: 'behind' (before the body is drawn) or 'front' (after). Swords
 // go in front when facing the camera, behind when facing away; anything
 // else is drawn behind, as it always was.
+// Where his scabbard hangs: from his belt, on the hip away from his sword hand, measured on his own figure
+// (leine.js figureMetrics), so it sits right on every champion; floor: his feet, which its tip keeps above.
+function _swordBelt(pgr, x, y) {
+  const m = pgr._facingAway ? pgr._figMetricsBack : pgr._figMetrics, wh = pgr._figWH
+  if (!m || !wh || pgr._boatActive) return null
+  const [W, H] = wh, sx = W / m.w, sy = H / m.h, sd = pgr._facingLeft ? -1 : 1
+  const belt = Math.max(m.shoulderY + 3, m.legsY - 2 - (m.legsY - m.shoulderY) * 0.22)      // (a little above the belt line: slung from a baldric)
+  const hip = Math.max(2, (m.shoulderR - m.shoulderL) / 2 * 0.55)
+  return { mouth: [x + sd * (m.cx - m.w / 2 - hip) * sx, y - H + belt * sy], floor: y - H + (m.bottom - 1.5) * sy }
+}
+
+// his brat, if he wears one (brat.js): over a sheathed sword's scabbard; under the sword once it is drawn
 export function drawWeaponOverlay(pgr, playerScreenX, playerScreenY, scaledTileW, aimAngle, phase = 'behind') {
+    const bratOver = phase === 'front' && !pgr._facingAway && (pgr.scene?.weaponPose?.() ?? null) === null
+    if (!bratOver) brat.draw(pgr, playerScreenX, playerScreenY, scaledTileW, phase)
+    _drawWeapon(pgr, playerScreenX, playerScreenY, scaledTileW, aimAngle, phase)
+    if (bratOver) brat.draw(pgr, playerScreenX, playerScreenY, scaledTileW, phase)
+}
+function _drawWeapon(pgr, playerScreenX, playerScreenY, scaledTileW, aimAngle, phase) {
     const inv = pgr.scene.player?.inventory
     if (!inv) return
     const item = inv.getEquippedItem?.('rightHand')
@@ -66,7 +85,7 @@ export function drawWeaponOverlay(pgr, playerScreenX, playerScreenY, scaledTileW
         if (wp) { ctx.save(); ctx.translate(playerScreenX, playerScreenY); if (wp.rot) ctx.rotate(wp.rot); ctx.translate(wp.dx, wp.dy); ctx.translate(-playerScreenX, -playerScreenY) }
         const r = drawHeldSword(ctx, itemImg, {
           x: playerScreenX, y: playerScreenY, w: scaledTileW, ps,
-          side: pgr._facingLeft ? -1 : 1, pose,
+          side: pgr._facingLeft ? -1 : 1, pose, fig: _swordBelt(pgr, playerScreenX, playerScreenY),
         })
         pgr.scene?.onHeldSword?.(ctx, r, scaledTileW, item, pose)      // a scene's own touch to it (the ghost's blade: cave/escape.js)
         if (wp) ctx.restore()
@@ -103,6 +122,7 @@ export function drawPlayerAnimated(pgr, ctx, img, screenX, screenY, scaledTileW,
     const hm  = (heightMult ?? 1.8) * ps
     const W   = Math.round(scaledTileW * ps)
     const H   = Math.round(scaledTileW * hm)
+    pgr._figWH = [W, H]                                    // (the size he is drawn at: the brat is drawn at it too)
 
     const boatVX = pgr._boatActive ? (pgr.scene?.boatSystem?._vx ?? 0) : 0
     const boatVY = pgr._boatActive ? (pgr.scene?.boatSystem?._vy ?? 0) : 0
@@ -139,6 +159,12 @@ if (pgr._boatActive) {
 if (pgr._boatActive) pgr._facingAway = false
 else {
   if (p?.isMoving) pgr._facingAway = p.moveDirection.y < 0
+  if (p?._faceTo && !p.isMoving) {                      // a step refused (a wall, a thicket): he still turns to face it, and the knife cuts that way
+    const [fx, fy] = p._faceTo; p._faceTo = null
+    if (fx) pgr._facingLeft = fx < 0
+    if (fy) pgr._facingAway = fy < 0
+    pgr._moveDir = fx ? 'ew' : 'ns'
+  }
   const ov = pgr.scene?.playerFacing?.()
   if (ov) {
     if (ov.away != null) pgr._facingAway = ov.away
@@ -146,6 +172,14 @@ else {
   }
 }
 if (pgr._facingAway && pgr._playerBackCanvas) img = pgr._playerBackCanvas
+// the pirouette (brat.js bodyTurn): he turns with the cloak; side-on he is narrow, and turned away, his back (and flipped the way he faces)
+const _bt = (!pgr._boatActive && !p?.isMoving) ? brat.bodyTurn?.() : null
+pgr._turnSX = 1
+if (_bt != null) {
+  const _c = Math.cos(_bt)
+  if (_c < 0 && pgr._playerBackCanvas && !pgr._facingAway) img = pgr._playerBackCanvas
+  pgr._turnSX = (Math.sin(_bt) > 0 ? -1 : 1) * (0.4 + 0.6 * Math.abs(_c))
+}
 
 if (!pgr._boatActive && p?.isMoving && (pgr._lastStepKeyX !== p.startX || pgr._lastStepKeyY !== p.startY)) {
   pgr._stepN = (pgr._stepN || 0) + 1                    // (counts steps: the waddle goes one way, then the other)
@@ -385,6 +419,8 @@ const strokeT = pgr._strokeT ?? 0
     if (Math.abs(pgr._wdl) < 0.002) pgr._wdl = 0
     pgr._wpn = pgr._wdl ? { rot: pgr._wdl, dx: 0, dy: 0 } : null
     if (pgr._wdl && !pgr._boatActive) ctx.rotate(pgr._wdl)
+    const _bl = (!moving && !pgr._boatActive) ? brat.bodyLean?.(pgr) : null        // the pirouette's throw: he bends, and jerks (brat.js)
+    if (_bl) { ctx.rotate(_bl.rot); ctx.scale(1, _bl.sy); pgr._wpn = { rot: (pgr._wdl || 0) + _bl.rot, dx: 0, dy: 0, sy: _bl.sy } }
 
     if (moving) {
       const st     = pgr._stepT ?? 0
@@ -398,15 +434,15 @@ const strokeT = pgr._strokeT ?? 0
       let sway = 0, lean = 0
       if (dir === 'ew') {
         sway = (pgr._boatActive || inWater) ? 0 : (pgr._swaySign ?? 1) * arc * scaledTileW * 0.055
-        if (!pgr._boatActive) pgr._wpn = { rot: pgr._wdl, dx: sway, dy: -bounce }
         lean = pgr._boatActive ? 0 : (inWater ? 0 : arc * 0.05 * (pgr._facingLeft ? 1 : -1))
+        if (!pgr._boatActive) pgr._wpn = { rot: pgr._wdl, dx: sway, dy: -bounce, sx: scaleX, sy: scaleY, lean }     // (sx, sy, lean: for what he wears, the brat)
         if (pgr._boatActive) ctx.rotate(totalLean * (pgr._facingLeft ? -1 : 1))
       } else {
         const inWater2 = !pgr._boatActive && (p?.terrainSinkOffset ?? 0) > 5
         const nsBounce = (pgr._boatActive || inWater2) ? 0 : arc * scaledTileW * 0.07
         // (towards or away from the camera the step's bounce can't be seen: so the figure waddles, a tilt one way on this step
         // and the other on the next, as a cut-out walks)
-        if (!pgr._boatActive) pgr._wpn = { rot: pgr._wdl, dx: 0, dy: -nsBounce }
+        if (!pgr._boatActive) pgr._wpn = { rot: pgr._wdl, dx: 0, dy: -nsBounce, sy: 1.0 + (inWater2 ? 0 : arc * 0.04) }
         ctx.transform(
           1.0 * (pgr._facingLeft ? -1 : 1), 0,
           0, 1.0 + ((pgr._boatActive || inWater2) ? 0 : arc * 0.04),
@@ -459,7 +495,7 @@ const strokeT = pgr._strokeT ?? 0
       const shift       = Math.sin(t * 0.6) * scaledTileW * 0.018
       const watch       = Math.sin(t * 2.1 + 0.5) * scaledTileW * 0.007
       ctx.transform(
-        breathScale * ((_playerFacing ?? pgr._facingLeft) ? -1 : 1), 0,
+        breathScale * ((_playerFacing ?? pgr._facingLeft) ? -1 : 1) * (pgr._turnSX ?? 1), 0,
         0, breathScale,
         shift, watch
       )

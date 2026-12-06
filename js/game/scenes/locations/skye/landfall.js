@@ -312,9 +312,10 @@ export default class Landfall {
   async _collapse() {
     const sc = this.scene, q = this.q
     await Promise.all([this._tw(q, { sy: 0.8, dy: 0.04 }, 200, 'Quad.easeOut'), this._tw(this, { sway: 0 }, 200)])
-    await this._tw(q, { rot: 1.45, dx: -0.9, dy: 0.06, sy: 1 }, 380, 'Quad.easeIn')   // onto the back, head toward the east
-    const ts = sc.tileSize, p = sc.player
-    impactRing(sc, figureBox(sc, Math.floor(p.logicalX / ts), Math.floor(p.logicalY / ts)))
+    await this._tw(q, { rot: 1.5, dy: 0.04, sy: 1 }, 480, 'Cubic.easeIn')   // over like a felled tree, pivoting on the feet: onto the back, head toward the east
+    const ts = sc.tileSize, p = sc.player, fb = figureBox(sc, Math.floor(p.logicalX / ts), Math.floor(p.logicalY / ts))
+    if (fb) impactRing(sc, { ...fb, x: fb.x + fb.h * 0.5 }, 1, 520)          // one quick ring, where the body lands
+    await this._tw(q, { rot: 1.42 }, 100, 'Sine.easeOut'); await this._tw(q, { rot: 1.5 }, 130, 'Sine.easeIn')     // a small bounce
     await this._wait(500)
   }
 

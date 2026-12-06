@@ -1,0 +1,231 @@
+# tighFhearghaisRecovery -- the recovery in Fergus's cabin: the first days, before he is anyone's student
+#
+# Encounter 2 of public/data/skye/tighFhearghais.js. Every node closes the conversation; the scene plays them by number
+# (tighFhearghais.js, _recover), so keep the numbers where they are (add new nodes at the end):
+#   node 0      in the dark: the drowning, "Lie still."                                  (cards, over black)
+#   nodes 1-7   the first stew, from the bed (ui/stew/stewFeeding.js): one exchange per spoonful,
+#               1/3/5 while the spoon waits, 2/4/6 as it goes back up, 7 at the end. The champion's lines
+#               show at the foot of the screen, Fergus's at the top.
+#   [the second dream; the morning: the curtain, "the better part of two days" (tighFhearghais.dlg)]
+#   node 8      the second stew: the bowl on the table
+#   node 9      back in bed in time: "Good."
+#   node 10     fainted on the way: "Not yet, then."
+#   node 11     ate it, then fainted on the way back
+#   node 12     the third morning: he is well, he came to train; Fergus by the window: the vase, the knife
+#   node 13     he takes the knife from the table
+#   node 14     the garden trip: he fainted out there, and wakes in bed; his flowers on the table
+#   node 15     the garden trip: back in at the door in time, with flowers
+#   node 16     the garden trip: back in at the door with none
+#   node 17     the vase read: to bed
+#   node 18     the vase closed before the candle was out
+#   [for now, back from the garden: the next morning, the chest and the brooch, tighFhearghaisRescue.dlg nodes 3 and 4]
+#
+# IRISH IS A FIRST DRAFT -- check before shipping.
+
+@file skye/tighFhearghais
+@encounter 2
+
+
+# ══════════════════════════════════════════════════════════════════════
+= node 0 — in the dark
+
+> Drowning!
+% Ag bá!
+> I am in the grip of black water,
+% Tá mé i ngreim ag an uisce dubh,
+> It fills my throat.
+% líonann sé mo scornach.
+
+< Lie still.
+% Bí socair.
+
+
+# ══════════════════════════════════════════════════════════════════════
+= node 1 — the first spoonful: the drowning
+
+> I was drowning.
+% Bhí mé ag bá.
+
+< It was just a nightmare.
+% Ní raibh ann ach tromluí.
+< You are safe.
+% Tá tú slán.
+< Open up.
+% Oscail do bhéal.
+
+
+# ══════════════════════════════════════════════════════════════════════
+= node 2 — after it
+
+< Slowly.
+% Go mall.
+< It won't run away.
+% Ní rithfidh sé uait.
+
+
+# ══════════════════════════════════════════════════════════════════════
+= node 3 — the second spoonful: who he is
+
+> Who are you?
+% Cé tú féin?
+
+< Fergus is my name.
+% Fearghas is ainm dom.
+< You are my guest.
+% Mo aoi thú.
+< Another.
+% Ceann eile.
+
+
+# ══════════════════════════════════════════════════════════════════════
+= node 4 — after it
+
+< There. That's the nettles.
+% Sin é. Sin iad na neantóga.
+< You'll live.
+% Mairfidh tú.
+
+
+# ══════════════════════════════════════════════════════════════════════
+= node 5 — the third spoonful: why he came (Fergus has already guessed)
+
+> I came to Skye to learn the sword...
+% Tháinig mé go Ceo chun an claíomh a fhoghlaim...
+> from Scáthach.
+% ó Scáthach.
+
+< That's what lures you chiefs to Skye.
+% Sin a mheallann Taoisigh Ghaelacha go Ceo.
+< One more.
+% Ceann eile.
+
+
+# ══════════════════════════════════════════════════════════════════════
+= node 6 — after it
+
+< Good.
+% Maith thú.
+< There's no marrow in it. You'll forgive me.
+% Níl smior ann. Maith dom é.
+
+
+# ══════════════════════════════════════════════════════════════════════
+= node 7 — the end of it
+
+< Sleep now.
+% Codail anois.
+
+
+# ══════════════════════════════════════════════════════════════════════
+= node 8 — the second stew: the bowl on the table
+
+< Your bowl is on the table.
+% Tá do chuid ar an mbord.
+< Are you well enough to fetch it yourself?
+% An bhfuil tú láidir go leor lena fháil tú féin?
+< Eat it, and back to bed with you.
+% Ith é, agus ar ais sa leaba leat.
+
+
+# ══════════════════════════════════════════════════════════════════════
+= node 9 — back in bed in time
+
+< Good.
+% Maith thú.
+< Sleep now.
+% Codail anois.
+
+
+# ══════════════════════════════════════════════════════════════════════
+= node 10 — fainted on the way
+
+< Not yet, then.
+% Ní fós, mar sin.
+< It will wait for you.
+% Fanfaidh sé leat.
+
+
+# ══════════════════════════════════════════════════════════════════════
+= node 11 — ate it, then fainted on the way back
+
+< You ate it, at least.
+% D'ith tú é, ar a laghad.
+< Sleep now.
+% Codail anois.
+
+
+# ══════════════════════════════════════════════════════════════════════
+= node 12 — the third morning: he is well, he came to train
+
+> I am well now.
+% Tá mé go maith anois.
+< You can barely stand.
+% Is ar éigean is féidir leat seasamh.
+> I came here to train. To learn the sword.
+% Tháinig mé anseo chun traenáil. Chun an claíomh a fhoghlaim.
+< I know why you came.
+% Tá a fhios agam cad chuige ar tháinig tú.
+< I teach no one now.
+% Ní mhúinim éinne anois.
+> Then I'll go up to Scáthach's fort.
+% Rachaidh mé suas go dún Scáthach, mar sin.
+< You'd not reach the gate.
+% Ní bhainfeá an geata amach.
+< The vase is empty. The garden is full.
+% Tá an vása folamh. Tá an gairdín lán.
+< There's my knife. Bring me flowers.
+% Sin í mo scian. Tabhair chugam bláthanna.
+< And be back before you fall.
+% Agus bí ar ais sula dtitfidh tú.
+
+
+# ══════════════════════════════════════════════════════════════════════
+= node 13 — he takes the knife
+
+< Mind the edge.
+% Seachain an faobhar.
+< Cut them low.
+% Gearr íseal iad.
+
+
+# ══════════════════════════════════════════════════════════════════════
+= node 14 — the garden trip: he fainted out there; he wakes in bed
+
+< You went down among the flowers.
+% Thit tú i measc na mbláthanna.
+< Your flowers are on the table.
+% Tá do bhláthanna ar an mbord.
+< Rest a while. Then go again.
+% Lig do scíth tamall. Ansin bain triail eile as.
+
+
+# ══════════════════════════════════════════════════════════════════════
+= node 15 — the garden trip: back in time, with flowers: into the vase
+
+< You're back.
+% Tá tú ar ais.
+< Put them in the vase, and I'll show you something.
+% Fág sa vása iad, agus taispeánfaidh mé rud éigin duit.
+
+
+# ══════════════════════════════════════════════════════════════════════
+= node 16 — the garden trip: back, with none
+
+< No flowers?
+% Gan bláth ar bith?
+< The garden's still there.
+% Tá an gairdín ann fós.
+
+
+# ══════════════════════════════════════════════════════════════════════
+= node 17 — the vase read: to bed
+
+< Enough of that. To bed with you.
+% Is leor sin. Isteach sa leaba leat.
+
+
+# ══════════════════════════════════════════════════════════════════════
+= node 18 — the vase closed before the candle was out
+
+< Not yet? It will keep.
+% Ní fós? Fanfaidh sé.

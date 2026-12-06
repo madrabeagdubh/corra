@@ -13,10 +13,12 @@
 //   the champion wakes (a slow blink); Fergus talks (conversation cards, at the reader's pace),
 //   draws the curtain, throws the brooch onto the chest's lid and says his clothes are in the chest,
 //   then leaves, closing the door. The champion gets up (in his shirt, the hoop not his yet).
-//   First the brooch: the moonTile offers it, and it flies to him, and the hoop fades in. Then the
-//   chest: the moonTile offers it, and pressing it turns the hoop of itself (joystick.autoTurn) and
-//   opens the pack, the chest's contents (his armour) lying in the ground strip under the name of
-//   the chest. Putting the armour on is what dresses him; without it he will not go out of the door.
+//   The chest: the moonTile offers it, and the lid lifts on his clothes with the brooch pinned to the
+//   brat, winking. The hoop fades in and is lit (the room dims round it): that is the brooch. Turning
+//   it unpins it and spreads the brat, which is the pack: the chest's contents (his armour) lie in the
+//   ground strip under the name of the chest. Putting the armour on is what dresses him; without it he
+//   will not go out of the door. Once the pack is shut the brooch lifts from the chest and pins at his
+//   shoulder, and the way out is lit. (One teaching of the pack, and the turn is how he gets into it.)
 //
 // ?script=0 skips the morning (the champion is up at once, hoop and all); ?eyes=0 skips the blink.
 // ?zoom=1.4 comes in or out.
@@ -31,14 +33,22 @@ import Phaser from 'phaser'
 import SkyeScene from './skyeScene.js'
 import PerspectiveGroundRenderer from '../../../effects/perspectiveGroundRenderer.js'
 import { GameState } from '../../../systems/gameState.js'
+import { brat } from '../../../effects/brat.js'
 import { createItem } from '../../../ui/inventory/itemDefinitions.js'
+import { saveInventory } from '../../../ui/inventory/inventoryStore.js'
 import { GameSettings } from '../../../settings/gameSettings.js'
 import { paintSolids } from './tighRoom.js'
 import SkyeCaption from './skyeCaption.js'
 import { setupTapOnly } from './skyeTapOnly.js'
 import { checkLook, lookIcon, LOOK_KINDS } from './skyeLook.js'
-import { openFicheall } from '../../../ui/ficheall/ficheall.js'
-import { openTable } from '../../../ui/ficheall/ficheallTable.js'
+import { KNIFE_SVG as KNIFE_ON_MOON } from '../../../effects/cutting.js'
+import { openVase } from '../../../ui/vase/vaseToy.js'
+import { readVase } from '../../../ui/vase/readings.js'
+import { openStewFeeding } from '../../../ui/stew/stewFeeding.js'
+import { openDreamWater } from '../../../ui/dream/dreamWater.js'
+import { createStepMeter } from '../../../ui/steps/stepMeter.js'
+import { figureBox, impactRing } from './dustDash.js'
+import { INK } from '../../../ui/speakers.js'
 import { hearthFire } from './skyeFx.js'
 import { weather } from '../../../effects/weather.js'
 
@@ -46,6 +56,7 @@ const DATA_DIR = 'skye', DATA_KEY = 'tighFhearghais'
 const TS = 48                                           // the map's tile, in logical px
 const mid = (c) => c * TS + TS / 2
 const STEP_MS = 300
+const STRENGTH_KEY = 'tigh_strength', STRENGTH_GROW = 4      // his faints, kept in the save; each one is 4 more steps on every trip after it
 
 const MAP = {
   floor: { x0: 2, x1: 7, y0: 3, y1: 10 },               // the room's cells (inclusive): 6 wide, 8 deep
@@ -77,6 +88,18 @@ const WAKE = {
             w2('Water is no friend to a man with a sword in his hand. Mind where he stands.'),
             w2('And mind where you stand. Rest. When you\'re ready, he\'ll still be there.')],
 }
+// ⚑ The second stew (_stewTwo): Fergus's lines and the champion's, PLACEHOLDERS for you to correct. who: 'f' Fergus, 'p' the champion.
+const GARDEN_STEPS = 40                                // the garden trip, the first time: out of the door, a cut or two, and back
+const TRIP_KEY = 'rec_trip', TABLE_KEY = 'rec_table'      // the trip out (perspectiveScene.js _outTrip: the steps go on outside); the flowers on the table
+const FLOWER_INK = { noinin: ['#f4efdc', '#e2b83a'], buachalan: ['#e9c234', '#c99a1e'], crobhein: ['#eab22a', '#c2701c'], mearacan: ['#7d8fdc', '#5a66b8'],
+  odhrach: ['#8b72c9', '#6a54a6'], minscoth: ['#b65aa4', '#8a3f7c'], lusmor: ['#c4529e', '#e8b6d6'], iur: ['#c8222c', '#1f3a22'] }
+const DODGE = [                                        // the knife swung at him: he is out of the way, and says so (a draft)
+  ['Seachain!', 'Mind yourself!'], ['Go réidh leis an scian sin.', 'Easy with that knife.'],
+  ['Ní bláth mise.', "I'm no flower."], ['Sa ghairdín. Ní anseo.', 'In the garden. Not in here.'],
+]
+const STEW2_STEPS = 7                                   // the shortest there-and-back is 6 (bed to the table's west side, and back)
+const STEW2 = { eat: [{ who: 'p', ga: 'Mmm.', en: 'Mmm.', ms: 1400 }] }          // (his words while eating; Fergus's are the recovery's nodes 8-11)
+const PLAYER_INK = '#f5ecc9'
 const ZOOM = 1.3                                        // a small room: come in close, so the champion is not a child in it
 
 // The light in the room: a CSS filter on the two world canvases, with the hearth's glow over it.
@@ -88,7 +111,7 @@ const DAY_WASH   = { color: 0xb8a0d0, alpha: 0.2 }        // the cast over the r
 
 // Looking at things in here: each is offered only from its own spot (px from the spot; a tile is 48). A thing on a blocked
 // tile (the bed, the firewood) is looked at from the tile beside it. The clothes keep the island's wider reach.
-const LOOK_RANGE = { default: 40, bed: 52, wood: 52, ficheall: 52 }
+const LOOK_RANGE = { default: 40, bed: 52, wood: 52 }
 
 export class TighFhearghais extends SkyeScene {
   constructor() { super({ key: 'skye_tigh_fhearghais' }) }
@@ -107,7 +130,7 @@ export class TighFhearghais extends SkyeScene {
   }
 
   // while the morning plays, a tap does nothing
-  _onTapBeforePath() { return !this._locked && !this._spot }
+  _onTapBeforePath() { return !this._locked && !this._spot && !this._hold }
 
   async create(data) {
     // walls rise above the horizon in here; the renderer's settings are put back when we leave
@@ -147,16 +170,17 @@ export class TighFhearghais extends SkyeScene {
     }
     this._fire = hearthFire(this)                          // the little fire
     this._sleeper(true)
-    this._caption = new SkyeCaption({ scene: this, color: '#e6dcc0' })
+    this._caption = new SkyeCaption({ scene: this, color: PLAYER_INK })     // his own words, unless set otherwise (Fergus's: INK.fearghas)
     this._spent = {}
+    this._loot()                                            // the pack, opened by the turn, shows the chest while the clothes are in it
     this._setTop('seat', 'assets/tigh/seatTopEmpty.png')   // the chest is shut: his clothes are inside, not on the lid
-    this._boardOnTable()
     for (const z of this.interactables) if (z.getData?.('type') === 'examine') z.setData('range', LOOK_RANGE[z.getData('id')] ?? LOOK_RANGE.default)
 
     this.player.setArmorVisible?.(false)                  // he sleeps in his shirt
     const done = GameState.hasNote('tigh_done')            // he has been out of the door: coming back, the morning is over
     if (data?.wake === 'garbhan' && this._fearghas) return this._wakeUp(data.how)      // carried home from the loch
-    const scripted = (this._q.get('script') === '1' || (this._q.get('script') !== '0' && !done)) && !!this._fearghas
+    if (data?.wake === 'faint' && this._fearghas) return this._wakeFromGarden()       // fainted out in the garden: carried in to bed
+    const scripted = (this._q.get('script') === '1' || (this._q.get('script') !== '0' && this._q.get('vase') !== '1' && !done)) && !!this._fearghas
     if (!scripted) {
       this._sleeper(false)
       if (done) {                                          // back inside: dressed, the clothes gone from the chest, the bed empty
@@ -167,8 +191,21 @@ export class TighFhearghais extends SkyeScene {
       this._fearghasGone = true; this._hideFearghas()
       this._giveBrooch()
       this._dressed = true
-      const bq = this._q.get('board')                     // ?script=0&board=1: straight to the board, standing south of the table
-      if (bq === '1' || bq === 'game') { this._placePlayer([6, 7]); this.time.delayedCall(500, () => this._openBoard(bq === 'game')) }
+      if (this._q.get('dream') === '1') { this._placePlayer([2, 6]); this.time.delayedCall(500, () => this._openDream(() => this._openEyes())) }     // ?script=0&dream=1: straight to the underwater dream
+      if (this._q.get('stew') === '1') { this._placePlayer([2, 6]); this.time.delayedCall(500, () => this._stewLines().then(l => this._openStew(null, l))) }     // ?script=0&stew=1: straight to the feeding
+      if (this._q.get('leine') === '1') { this._dressed = false; this._leineDev = true; this.player.setArmorVisible?.(false); this._mayGoOut = true }     // ?script=0&leine=1: in his léine, and free to go out (the brat goes on at the door)
+      if (this._q.get('vase') === '1') { this._placePlayer([6, 7]); this.time.delayedCall(500, () => this._openVase()) }     // ?script=0&vase=1: straight to the vase (&flowers=N in the tray)
+      if (this._q.get('stew2') === '1') {                  // ?script=0&stew2=1: the second stew (&fresh=1 forgets his faints)
+        if (this._q.get('fresh') === '1') GameState.setEncounterLayout(STRENGTH_KEY, { faints: 0 })
+        this._placePlayer(MAP.bed)
+        this.time.delayedCall(500, () => this._stewTwo(async () => { await this.wait(1500); this._openEyes(() => { this._rise(); this.narrativeInProgress = false }) }))
+      }
+      if (this._q.get('steps')) {                          // ?script=0&steps=12: out of bed on 12 steps (and 4 more for each faint so far; &fresh=1 forgets them)
+        if (this._q.get('fresh') === '1') GameState.setEncounterLayout(STRENGTH_KEY, { faints: 0 })
+        this._placePlayer(MAP.bed)
+        this.time.delayedCall(500, () => this._startTrip({ base: Number(this._q.get('steps')) || 12, retry: true,
+          onHome: () => this._caption?.show('Ar ais arís.', 'Back again.', 2500) }))
+      }
       return
     }
     this._stowArmour()                                      // his armour is in the chest until he puts it on
@@ -187,8 +224,11 @@ export class TighFhearghais extends SkyeScene {
     // Two days on from the landing, the rain has eased to a drizzle. There is no sky to see in here, so it eases
     // over the morning, and is the director's again when he leaves (the shutdown below).
     if (!weather.locked) { weather.lock('drizzle', { fade: 45 }); this._rainLock = true }
-    if (this._q.get('eyes') === '0') { document.getElementById('landfall-veil')?.remove(); this._fireUp(1); this._run(false) }
-    else this._run(true)                                  // the dream first: black, rain, the drowning; then the eyes open
+    const old = this._q.get('script') === 'rescue'          // ?script=rescue: the old morning (the brooch at once)
+    if (this._q.get('eyes') === '0') { document.getElementById('landfall-veil')?.remove(); this._fireUp(1); old ? this._run(false) : this._recover(this._q.get('phase') || 'morning') }
+    else { if (this.entryData?.entryEdge === 'door') this._fireUp(1); old ? this._run(true) : this._recover(this._q.get('phase')) }      // (in at the door: the fire was lit when he went out)
+    { const u = new URL(location.href)                     // (?phase, ?eyes: for this start only; in again at the door, the house goes on)
+      if (u.searchParams.has('phase') || u.searchParams.has('eyes')) { u.searchParams.delete('phase'); u.searchParams.delete('eyes'); history.replaceState(history.state, '', u) } }      // the recovery: the dark, the first stew, the dream, the morning, the second stew                                  // the dream first: black, rain, the drowning; then the eyes open
   }
 
   // Knocked out or half drowned on the loch (garbhan.js, which holds the black over the screen): Fergus has carried
@@ -212,15 +252,20 @@ export class TighFhearghais extends SkyeScene {
 
   _teardown(across, focal) {
     this._dead = true
+    // (Phaser keeps this scene object between visits: what was true of the last visit must not carry into the next. The day
+    // is let in again when he comes back in; left true, the room stayed in its night light.)
+    this._dayIn = false; this._mayGoOut = false; this._vaseOpen = false; this._vasePending = false; this._hold = false; this._woke = false
     PerspectiveGroundRenderer.FOCAL_LENGTH = focal
     PerspectiveGroundRenderer.CLIP_TOP_FRAC = null
     PerspectiveGroundRenderer.TILES_ACROSS = across
     if (this.perspectiveGround) this.perspectiveGround._playerHidden = false
     for (const id of ['tigh-eyes', 'tigh-fade', 'tigh-dark']) document.getElementById(id)?.remove()
+    this._meter?.destroy(); this._meter = null; this._trip = null
     try { this._rainHandle?.stop(300) } catch (_) {}; this._rainHandle = null
     const box = document.getElementById('gameContainer'); if (box) { box.style.filter = ''; box.style.transition = '' }
     this._brooch?.parts.forEach(o => o.destroy()); this._brooch = null
     this._clearChest(); this._endSpot(); this._lidG?.destroy(); this._lidG = null
+    this._winkG?.destroy(); this._winkG = null; this._winkGl?.destroy(); this._winkGl = null
     if (this._hintOn) { this._hintOn = false; try { this.joystick?.highlight?.(null) } catch (_) {} }
     this._caption?.destroy(); this._caption = null
     this._day?.glow?.destroy(); this._day = null
@@ -423,29 +468,54 @@ export class TighFhearghais extends SkyeScene {
     this._setTop('seat', 'assets/tigh/seatTopEmpty.png')
   }
 
-  // pressed on the moonTile: the lid lifts, and the window opens on what is in it
+  // pressed on the moonTile: the lid lifts on the clothes, the brooch pinned to the brat winks, and the hoop is lit.
+  // The pack is not opened for him: turning the hoop is how he opens it (_loot makes it show the chest).
   async _openChest() {
     if (this._chestBusy) return
     this._chestBusy = true
     try {
-      if (this._lidA == null) { this._creak(); this._lidA = 0; this._chestArt(true, !!this._chestArmour); await this._lidTo(LID_OPEN, 560, 'Quad.easeOut') }
-      const item = this._chestArmour
-      if (!item) return
-      const [c, r] = MAP.chestTile
-      if (!this._ground) {
-        this._ground = {
-          active: true, justDropped: true,                    // (justDropped: walking over it does not pick it up)
-          itemData: item, _logicalX: mid(c), _logicalY: mid(r),
-          setPosition() {}, setScale() {},                   // (the scene moves and scales dropped things each frame: nothing is drawn for this one)
-          destroy: () => { this._chestArmour = null; this._clearChest(); this._chestArt(true, false) },     // taken out of the chest: into the pack or onto him
-        }
-        ;(this.droppedItems ||= []).push(this._ground)
+      const hub = this._menuHub
+      if (this._lidA == null) {
+        this._creak(); this._lidA = 0; this._chestArt(true, !!this._chestArmour); await this._lidTo(LID_OPEN, 560, 'Quad.easeOut')
+        this._chestLifted = true; this._onCloth = true       // the brooch is on the brat
+        await this.wait(900)
+        if (this._dead) return
+        this._giveBrooch(true)                               // the hoop fades in: it is the brooch on the cloth
+        await this.wait(1800)
+        if (this._dead || this._dressed || hub?.isOpen?.() || this._spot) return
+        this._spotlightHoop()
+      } else if (!this._dressed && !hub?.isOpen?.() && !this._spot) {     // lifted already, and he has shut the pack: show the turn again
+        if (this._packSeen) this.joystick?.autoTurn?.({ ms: 900 })
+        else this._spotlightHoop()
       }
-      this.groundLabel = { ga: 'Sa chófra', en: 'in the chest' }
-      this.lootMode = true
-      GameSettings.lastMenuPanel = 'inventory'
-      this._menuHub?.open?.()
     } finally { this._chestBusy = false }
+  }
+  // While the clothes lie in the chest, the pack (however it is opened: the turn) shows them in the ground strip,
+  // under the name of the chest. Wraps the hub's open so lootMode is set before the pack draws.
+  _loot() {
+    const hub = this._menuHub; if (!hub || hub._tighLoot) return
+    hub._tighLoot = true
+    const open = hub.open.bind(hub)
+    hub.open = (...a) => {
+      if (this._chestLifted && !this._dressed && this._chestArmour) { this._armLoot(); this._packSeen = true }
+      return open(...a)
+    }
+  }
+  _armLoot() {
+    const item = this._chestArmour; if (!item) return
+    const [c, r] = MAP.chestTile
+    if (!this._ground) {
+      this._ground = {
+        active: true, justDropped: true,                    // (justDropped: walking over it does not pick it up)
+        itemData: item, _logicalX: mid(c), _logicalY: mid(r),
+        setPosition() {}, setScale() {},                   // (the scene moves and scales dropped things each frame: nothing is drawn for this one)
+        destroy: () => { this._chestArmour = null; this._clearChest(); this._chestArt(true, false) },     // taken out of the chest: into the pack or onto him
+      }
+      ;(this.droppedItems ||= []).push(this._ground)
+    }
+    this.groundLabel = { ga: 'Sa chófra', en: 'in the chest' }
+    this.lootMode = true
+    GameSettings.lastMenuPanel = 'inventory'
   }
   _clearChest() {
     const i = this.droppedItems?.indexOf(this._ground) ?? -1; if (i > -1) this.droppedItems.splice(i, 1)
@@ -458,7 +528,7 @@ export class TighFhearghais extends SkyeScene {
   // He is dressed when the armour is on him, however it got there: the first the pack shows him, then the words.
   _dressTick() {
     if (this.lootMode && !this._menuHub?.isOpen?.()) this.lootMode = false      // the window is shut: the pack is the pack again
-    if (!this._dressed && !this._locked && this.player.inventory?.getItem(2)?.type === 'armor') {
+    if (!this._dressed && !this._locked && !this._leineDev && this.player.inventory?.getItem(2)?.type === 'armor') {      // (?leine=1 keeps him in his léine, armour or no)
       this._dressed = true
       this._wearPending = true
       try { GameState.addNote('tigh_dressed') } catch (_) {}
@@ -473,7 +543,7 @@ export class TighFhearghais extends SkyeScene {
     this._spotTick()
   }
 
-  // dressed: the brooch lifts out of the chest to his shoulder; then the hoop is shown to him, and waits to be turned
+  // dressed: the brooch lifts out of the chest to his shoulder; then the way out (south) is lit
   async _afterDressing() {
     await this.wait(2600)
     if (this._dead) return
@@ -482,14 +552,14 @@ export class TighFhearghais extends SkyeScene {
     if (this._dead) return
     await this.wait(1800)
     if (this._dead) return
-    this._spotlightHoop()
+    // (no _southHint() here now: before the brooch he has the four buttons, and they have taught him the way)
   }
 
-  // The hoop is lit and the rest of the room dims; a spark runs round it. Turning it opens the pack (that is the reward);
-  // if he does not, after a while it turns itself once. When the pack has been opened and shut, the room is his again.
+  // The hoop is lit and the rest of the room dims; a spark runs round it. Turning it opens the pack (the brooch on the
+  // brat in the chest); if he does not, after a while an arc runs round it. When the pack has been opened and shut, the room is his again.
   _spotlightHoop() {
     const root = document.getElementById('dpad-root'), r = root?.getBoundingClientRect()
-    if (!r || !r.width || this._spot) { this._southHint(); return }
+    if (!r || !r.width || this._spot) return
     const cx = r.left + r.width / 2, cy = r.top + r.height / 2, R = r.width * 0.46
     const dim = document.createElement('div')
     dim.id = 'tigh-spot'
@@ -514,7 +584,7 @@ export class TighFhearghais extends SkyeScene {
     const S = this._spot; if (!S) return
     const open = !!this._menuHub?.isOpen?.()
     if (open && !S.opened) { S.opened = true; S.dim.style.opacity = '0'; S.spark.remove(); S.sweep?.remove() }
-    else if (!open && S.opened) { this._endSpot(); this._southHint() }
+    else if (!open && S.opened) this._endSpot()                      // (the way out is lit once he is dressed and the brooch is pinned: _afterDressing)
     else if (!open && !S.tried && performance.now() - S.t0 > 9000) { S.tried = true; this._spotSweep(S) }
   }
   // a second prompt, for one who has not found it: a bright arc runs half way round the ring, over and over (the turn itself is his)
@@ -542,44 +612,685 @@ export class TighFhearghais extends SkyeScene {
     const S = this._spot; this._spot = null; if (!S) return
     cancelAnimationFrame(S.raf); S.spark.remove(); S.dim.remove(); S.sweep?.remove()
   }
-  // ── the board on the table (ui/ficheall/): painted onto the table's top, in front of the stew; looked at, it opens
-  // over the room, seen close (ficheallTable.js): he isn't here, the pieces are as he left them, to lift and look at
-  // and set down anywhere. It is seen from the side of the table you stand at. ?scene=skye_tigh_fhearghais&script=0&board=1
-  // opens it on arriving (&side=north, west or east to see it from there); &board=game opens the game against him
-  // instead (ficheall.js, rules and all), for trying it until he sits down to it with you.
-  async _boardOnTable() {
+  // the dream after the second stew, the drowning (ui/dream/dreamWater.js): near the boat, sinking into the dark; the next morning follows
+  _openDream(onDone, onWake = null) {
+    if (this._dreamOpen || this._stewOpen || this._vaseOpen || this._dead) return
+    this._dream = openDreamWater({ scene: this, onDone, onWake })      // sets this._dreamOpen while it is up (onWake: the eyes open on the room, out of the dream)
+  }
+  // the first stew, from the bed (ui/stew/stewFeeding.js): he feeds you, as medicine
+  _openStew(onDone, lines = null) {
+    if (this._stewOpen || this._vaseOpen || this._dead) return
+    this._stew = openStewFeeding({ scene: this, onDone, lines })      // sets this._stewOpen while it is up (lines: _stewLines(), from the recovery's nodes 1-7)
+  }
+  // the vase on the table, seen close (ui/vase/vaseToy.js): a toy, with flowers from the garden to put in it
+  _openVase() {
+    if (this._vaseOpen || this._dead) return
+    this._vase = openVase({ scene: this, flowers: Number(this._q.get('flowers')) || 3 })      // sets this._vaseOpen while it is up
+  }
+
+  // ── a trip out of bed, on what strength he has (ui/steps/stepMeter.js) ──
+  // The boxes at the top are his steps. Out and back to `home` (beside the bed), having done what the trip is for
+  // (goal), and he made it; run out on the way and he faints, wakes in bed, and has more strength the next time.
+  // Strength is every faint so far: each one adds STRENGTH_GROW steps to every trip after it (it is his body that mends).
+  //   this._startTrip({ base, home, goal, onHome, onFaint, retry })
+  //     base: steps on the first try; goal(): true once the thing is done; onHome(): back in time;
+  //     onFaint(): in bed, before the eyes open (Fergus puts what you carried on the table); retry: set out again on waking
+  _faints() { return GameState.getEncounterLayout(STRENGTH_KEY)?.faints || 0 }
+  playerPose() { return this._fall || super.playerPose() }          // (the faint's fall, while it plays)
+  playerLeine() { return true }                                     // out of his armour, here he is in his léine (effects/leine.js)
+  hospitality() { return true }                                     // Fergus's house: the brat comes off at the door
+  // in from the yard with it on: swept off, held still while it is (carried in from the loch, or waking here: it is off already)
+  _bratEnter() {
+    const f = brat.enterScene(this)
+    if (f === 'off' && this.entryData?.entryEdge === 'door') this.time.delayedCall(900, () => this._bratOff())
+    else if (f === 'off') brat.takeOff()
+  }
+  playerFacing() { return this._faceOverride || super.playerFacing?.() || null }
+  // in from the yard with the brat on: the pirouette the other way, and it comes up off his shoulders, for the peg
+  _bratOff() {
+    if (this._dead || this._bratting) return
+    this._bratting = true; this._hold = true
+    this.joystick?.reset?.()
+    if (this.player?.pathQueue) this.player.pathQueue.length = 0
+    let fired = false
+    const done = () => { if (fired || this._dead) return; fired = true; this._bratting = false; this._hold = false }
+    brat.putOff(Math.random() < 0.5 ? -1 : 1, done)
+    this.time.delayedCall(2200, () => { if (!fired) { brat.takeOff(); done() } })          // (if it is not being drawn, it is off all the same)
+  }
+  // cloth through the air
+  _swish(vol = 0.4) {
+    const c = this._audio(); if (!c) return
+    try { const t = c.currentTime, n = this._noise(c, 450), bp = c.createBiquadFilter(), g = c.createGain()
+      bp.type = 'bandpass'; bp.Q.value = 0.9; bp.frequency.setValueAtTime(380, t); bp.frequency.exponentialRampToValueAtTime(1300, t + 0.16); bp.frequency.exponentialRampToValueAtTime(500, t + 0.4)
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol * 0.5, t + 0.08); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.42)
+      n.connect(bp); bp.connect(g); g.connect(c.destination); n.start(t) } catch (_) {}
+  }
+  _startTrip(opts) {
+    this._meter?.destroy()
+    const budget = opts.budget || opts.base + STRENGTH_GROW * this._faints()
+    this._trip = { ...opts, away: false }
+    this._meter = createStepMeter(this, { budget, left: opts.left ?? budget, onEmpty: () => this._faint() })
+    if (opts.garden) { this._tripLeft = this._meter.left; GameState.setEncounterLayout(TRIP_KEY, { budget, left: this._meter.left }) }      // (out of the door, it goes on)
+  }
+  _tripTick() {
+    const m = this._meter, tr = this._trip
+    if (!m || !tr || tr.fainting) return
+    m.pause(this._locked || this._hold || this._vaseOpen || this._stewOpen || this._dreamOpen || this._spot)
+    m.tick()
+    if (tr.garden && m.left !== this._tripLeft) { this._tripLeft = m.left; GameState.setEncounterLayout(TRIP_KEY, { ...GameState.getEncounterLayout(TRIP_KEY), left: m.left }) }
+    const p = this.player, c = Math.floor(p.logicalX / TS), r = Math.floor(p.logicalY / TS), home = tr.home || MAP.bed
+    const atHome = c === home[0] && r === home[1]
+    if (!atHome) tr.away = true
+    else if (tr.away && !p.isMoving && m.left > 0 && (!tr.goal || tr.goal())) {          // home, in time, with it done
+      this._meter = null; this._trip = null
+      m.destroy()
+      tr.onHome?.()
+    }
+  }
+  async _faint() {
+    const tr = this._trip
+    if (!tr || tr.fainting) return
+    tr.fainting = true
+    this._hold = true; this.narrativeInProgress = true
+    if (this.player?.pathQueue) this.player.pathQueue.length = 0          // no further: the step he is in is his last
+    await this.until(() => !this.player?.isMoving)                // the last step lands
+    if (this._dead) return
+    this.joystick?.reset?.()
+    const L = GameState.getEncounterLayout(STRENGTH_KEY) || {}
+    GameState.setEncounterLayout(STRENGTH_KEY, { ...L, faints: (L.faints || 0) + 1 })
+    // he goes over like a felled tree: the knees go, a sway, and down, pivoting on the feet
+    const side = Math.random() < 0.5 ? -1 : 1, q = this._fall = { dx: 0, dy: 0, rot: 0, sx: 1, sy: 1 }
+    const tw = (props, ms, ease) => new Promise(res => this.tweens.add({ targets: q, ...props, duration: ms, ease, onComplete: res }))
+    await tw({ sy: 0.9, rot: -side * 0.06 }, 260, 'Sine.easeOut')
+    await tw({ sy: 0.96, rot: side * 0.14 }, 320, 'Sine.easeInOut')
+    await tw({ sy: 1, rot: side * 1.5, dy: 0.04 }, 520, 'Cubic.easeIn')
+    if (this._dead) return
+    { const p = this.player, fb = figureBox(this, Math.floor(p.logicalX / TS), Math.floor(p.logicalY / TS))
+      if (fb) impactRing(this, { ...fb, x: fb.x + side * fb.h * 0.5 }, 1, 520) }          // one quick ring, where the body lands
+    const c = this._audio()
+    if (c) try { const t = c.currentTime, n = this._noise(c, 260), lp = c.createBiquadFilter(), g = c.createGain()          // a soft thump
+      lp.type = 'lowpass'; lp.frequency.value = 220; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.35, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.25)
+      n.connect(lp); lp.connect(g); g.connect(c.destination); n.start(t); this._tone(c, 'sine', 90, 45, t, 0.3, 0.25) } catch (_) {}
+    await tw({ rot: side * 1.42 }, 100, 'Sine.easeOut'); await tw({ rot: side * 1.5 }, 130, 'Sine.easeIn')          // a small bounce
+    // the world swims and goes out
+    const box = document.getElementById('gameContainer') || this.game.canvas
+    box.style.transition = 'filter 1400ms ease-in'; box.style.filter = 'blur(7px) grayscale(0.8)'
+    const dark = document.createElement('div')
+    dark.id = 'tigh-dark'
+    dark.style.cssText = 'position:fixed;inset:0;background:#000;z-index:1000001;pointer-events:none;opacity:0;transition:opacity 1300ms ease-in'
+    document.body.appendChild(dark)
+    requestAnimationFrame(() => { dark.style.opacity = '1' })
+    await this.wait(1500)                                    // (the thump is on impact, above)
+    if (this._dead) return
+    this._meter?.destroy(true); this._meter = null; this._trip = null
+    // carried back to bed
+    const pgr = this.perspectiveGround
+    this._setTop('bed', 'assets/tigh/bedTop.png')
+    this._fall = null
+    this._sleeper(true)
+    pgr._playerHidden = true
+    this._placePlayer(MAP.bed)
+    this._redraw()
+    tr.onFaint?.()
+    await this.wait(1200)
+    if (this._dead) return
+    this._openEyes(() => {
+      this._setTop('bed', 'assets/tigh/bedTopEmpty.png')
+      this._sleeper(false)
+      pgr._playerHidden = false
+      this._placePlayer(MAP.bed)
+      this._redraw()
+      ;(async () => {
+        const go = await tr.onWake?.()                            // (a word from Fergus; false: no more trips, and whatever it began has the room)
+        if (this._dead || go === false) return
+        this._hold = false; this.narrativeInProgress = false
+        if (tr.retry) { const { away, fainting, left, budget, ...again } = tr; this._startTrip(again) }
+      })()
+    })
+  }
+
+  // ── the second stew: left on the table. Is he well enough to fetch it himself? ──
+  // Out of bed, to the table, eat (the moon shows the bowl), back to bed, on what strength he has (_startTrip). Fergus watches
+  // from the window. His words are the recovery's nodes 8-11. onOver(): he is fed and asleep (the black is up).
+  async _stewTwo(onOver) {
+    this._ateStew = false; this._stewOnTable = true
+    await this._tableTop(true)
+    this._lookZone('stew', [6, 6], { ga: 'Stobhach', en: 'Stew' })
+    const f = this._fearghas, byWindow = () => { if (f) { f.tileX = 6; f.tileY = 4; f.pose = { dy: 0, sy: 1, sx: -1 }; this._redraw() } }
+    if (f) { this._fearghasGone = false; f.hidden = false; byWindow() }
+    await this._rec(8)                                                 // "Are you well enough to fetch it yourself?"
+    if (this._dead) return
+    const over = async (n) => { await this._rec(n, true); await this._lieDown(); this._hold = false; this._stewOnTable = false; this._dropZone('stew'); onOver?.() }
+    this._startTrip({
+      base: STEW2_STEPS, retry: true, goal: () => this._ateStew,
+      onHome: () => over(9),                                           // "Good. Sleep now."
+      onFaint: () => { if (f) { f.tileX = MAP.bed[0] + 1; f.tileY = MAP.bed[1]; f.pose = { dy: 0, sy: 1, sx: -1 } } },        // he carried you: he is at the bedside
+      onWake: async () => {
+        if (this._ateStew) { await over(11); return false }           // "You ate it, at least.": that will do
+        await this._rec(10, true)                                      // "Not yet, then."
+        if (f && !this._dead) { await this._walk([6, 4]); byWindow() }
+        return true
+      },
+    })
+  }
+  // a node of the recovery (encounter 2), with him held still while it is said
+  async _rec(n, keepHold = false) {
+    this._hold = true
+    await this._talk(2, n)
+    if (!keepHold) this._hold = false
+    if (!this._locked) this._showPad()                                // (a card hides the four buttons: _lockBrooch)
+  }
+  // the recovery's lines, read from the data: a node's exchanges as lines, { who: 'p' | 'f', ga, en }
+  async _recNode(n) {
+    const { tighFhearghaisContent: C } = await import(/* @vite-ignore */ `/data/${DATA_DIR}/${DATA_KEY}.js`)
+    return C.fixedEncounters[2]?.dialogues?.[n] || null
+  }
+  _nodeLines(node) {
+    const out = [], sp = (s) => (s || '').split('\n')
+    for (const e of node?.exchange || []) for (const [who, ga, en] of [['p', e.say, e.sayEn], ['f', e.replyGa, e.replyEn]]) {
+      if (!ga && !en) continue
+      const G = sp(ga), E = sp(en)
+      for (let i = 0; i < Math.max(G.length, E.length); i++) out.push({ who, ga: G[i] || '', en: E[i] || '' })
+    }
+    return out
+  }
+  // the first stew's lines: nodes 1/3/5 as the spoon waits, 2/4/6 as it goes, 7 at the end (null: the stew's own, if not compiled in)
+  async _stewLines() {
+    const N = []
+    for (let i = 1; i <= 7; i++) N.push(this._nodeLines(await this._recNode(i)))
+    if (!N[0].length) return null
+    return { before: [N[0], N[2], N[4]], after: [N[1], N[3], N[5]], end: N[6] }
+  }
+
+  // ── the recovery: a new game ──
+  // The dark ("Lie still."), the first stew (fed, from the bed), the second dream, the morning (the curtain), the second stew
+  // (fetch it yourself, on what strength you have); then, FOR NOW, the old morning's end: the brooch, the chest, and out.
+  // Where it has got to is kept in notes, so a reload picks it up: rec_fed (the first stew), rec_stew2 (the second),
+  // rec_knife (he has Fergus's knife: the garden), rec_garden (he brought flowers back: the vase), rec_vase (read: the next
+  // morning he asks to begin; patience, or not), rec_insist (not: the brooch), rec_patient (one more day: the back garden,
+  // gairdinCul.js), rec_back (back from it with something: the vase again), rec_vase2 (read: FOR NOW, the brooch).
+  // ?phase=dark|dream|morning|knife|home|ask|out2|home2|brooch starts at one (?eyes=0: the morning).
+  async _recover(phase) {
+    GameState.removeNote('tigh_brooch')
+    this._camBias = { x: 0, y: 0 }
+    this._recovering = true
+    const has = (n) => GameState.hasNote(n)
+    phase ||= has('rec_vase2') || has('rec_insist') ? 'brooch' : has('rec_back') ? 'home2' : has('rec_patient') ? 'out2' : has('rec_vase') ? 'ask'
+      : has('rec_garden') ? 'home' : has('rec_knife') ? 'up' : has('rec_stew2') ? 'knife' : has('rec_fed') ? 'dream' : 'dark'
+    const black = () => {                                              // the dark the dream and the stew rise out of
+      if (document.getElementById('tigh-dark')) return
+      const d = document.createElement('div'); d.id = 'tigh-dark'
+      d.style.cssText = 'position:absolute;inset:0;background:#000;z-index:9;pointer-events:none'
+      ;(document.getElementById('gameContainer') || document.body).appendChild(d)
+    }
+    if (!this._rainHandle) this._rainHandle = this._cabinRain(2600)
+    if (phase === 'dark') {
+      black(); document.getElementById('landfall-veil')?.remove()
+      await this.wait(3000); if (this._dead) return                   // the rain comes up in the dark
+      await this._talk(2, 0); if (this._dead) return                  // the drowning; "Lie still."
+      const lines = await this._stewLines()
+      await new Promise(res => this._openStew(res, lines)); if (this._dead) return
+      GameState.addNote('rec_fed')
+      phase = 'dream'
+    }
+    if (phase === 'dream') {                                           // (fed, he sleeps; the dream is for later, after the second stew)
+      black()
+      await this.wait(2200); if (this._dead) return
+      await new Promise(res => this._openEyes(res)); if (this._dead) return
+      phase = 'morning'
+    }
+    if (phase === 'morning') {
+      await this._morning(); if (this._dead) return                   // the window, the curtain: "the better part of two days"
+      this._dayIn = true
+      await this._walk([5, 6]); if (this._dead) return                // a bowl on the table
+      await this._tableTop(true); await this.wait(500); if (this._dead) return
+      await this._walk([6, 4]); if (this._dead) return                // and he stands by the window
+      this._rise(); this._locked = false; this.narrativeInProgress = false; this._showPad()
+      await new Promise(res => this._stewTwo(res)); if (this._dead) return
+      GameState.addNote('rec_stew2')
+      black()
+      await new Promise(res => this._openDream(res, () => this._wakeToKnife())); if (this._dead) return     // asleep: the drowning, near the boat, and down; and the eyes open on the morning
+      phase = 'knife'
+    }
+    if (phase === 'knife') { await this._knifeMorning(); return }         // the knife, and the garden: out of the door, and back
+    if (phase === 'up') {
+      const T = GameState.getEncounterLayout(TRIP_KEY)
+      if (this.entryData?.entryEdge === 'door' && T?.left > 0) { await this._backFromGarden(T); return }      // in from the garden, on his feet
+      this._upWithKnife(); return                                      // (a reload with the knife in hand: up, and off again on a fresh trip)
+    }
+    if (phase === 'home' || phase === 'home2') { await this._homeAfterGarden(); return }     // back with flowers, the vase not yet read: it waits on the table
+    if (phase === 'ask') { await this._askMorning(); return }         // the morning after the vase: he asks to begin
+    if (phase === 'out2') {                                            // the day of patience: the back garden, and in again at the door
+      if (this.entryData?.entryEdge === 'door') await this._backFromBack(); else await this._upForBack()
+      return
+    }
+    if (phase === 'brooch') await this._broochMorning()
+  }
+
+  // The third morning: he is up, and says he is well; he came to train. Fergus, by the window: he can barely stand, and
+  // Fergus teaches no one now. But the vase is empty and the garden full: his knife is on the table. Bring him flowers, and
+  // be back before he falls (recovery nodes 12, 13). Taking the knife (on the table's near end) puts it on the moon (the
+  // garden: effects/cutting.js) and opens the door to him, in his léine (the brat goes on outside).
+  async _knifeMorning() {
+    if (!this._woke) { await this._knifeMorningRoom(); if (this._dead) return; await new Promise(res => this._openEyes(res)); if (this._dead) return }
+    this._woke = false
+    this._rise(); this._locked = false; this.narrativeInProgress = false; this._showPad()
+    await this._rec(12); if (this._dead) return                       // "I am well." "You can barely stand." ... "Bring me flowers."
+    this._lookZone('knife', [6, 6], { ga: 'Scian', en: 'Knife' })
+    this._knifeOnTable = true
+  }
+  // the morning of the knife, made ready behind closed eyes: in bed, Fergus by the window, the knife on the table, the day in
+  async _knifeMorningRoom() {
+    const f = this._fearghas, pgr = this.perspectiveGround
+    this._locked = true; this.narrativeInProgress = true; this._lockBrooch()
+    this._setTop('bed', 'assets/tigh/bedTop.png'); this._sleeper(true); pgr._playerHidden = true; this._placePlayer(MAP.bed)
+    if (f) { this._fearghasGone = false; f.hidden = false; f.tileX = 6; f.tileY = 4; f.pose = { dy: 0, sy: 1, sx: -1 } }       // by the window
+    await this._tableTop('knife')
+    if (!this._dayIn) { await this._openCurtain(1); this._dayIn = true }
+  }
+  // out of the dream straight into the morning (dreamWater.js onWake): the room made ready under the dream, and the dream's own eyes
+  // open on it, blurred at first, the focus coming back
+  async _wakeToKnife() {
+    await this._knifeMorningRoom(); if (this._dead) return
+    document.getElementById('tigh-dark')?.remove(); document.getElementById('landfall-veil')?.remove()
+    this._fireUp(1)
+    const box = document.getElementById('gameContainer') || this.game.canvas
+    box.style.transition = 'none'; box.style.filter = 'blur(9px)'
+    this.time.delayedCall(3200, () => { box.style.transition = 'filter 1800ms ease-out'; box.style.filter = 'blur(0px)' })      // (as the eyes open wide)
+    this._woke = true
+  }
+  async _takeKnife() {
+    if (!this._knifeOnTable || this._hold) return
+    this._hold = true
+    if (this.player?.pathQueue) this.player.pathQueue.length = 0
+    this._dropZone('knife'); this._knifeOnTable = false
+    await this._tableTop(false)
+    GameState.addNote('got_knife'); GameState.addNote('rec_knife')
+    this._knifeToMoon()
+    this.time.delayedCall(1700, () => { if (!this._dead) this._knifeUp() })      // and there it stays, while it is his (perspectiveScene.js)
+    await this._rec(13, true)                                          // "Mind the edge. Cut them low."
+    this._mayGoOut = true
+    this._hold = false
+    this._gardenTrip()
+  }
+  // The garden trip: his steps, from here, out of the door and round the garden, and back in at the door with steps to
+  // spare and flowers (_backFromGarden). Outside, the boxes go on dimming (perspectiveScene.js _outTrip); run out out there
+  // and he faints, and wakes in bed (_wakeFromGarden); in here, the same as on the stew trip. left: carried on from outside.
+  _gardenTrip(left = null) {
+    const f = this._fearghas
+    const T = left != null ? GameState.getEncounterLayout(TRIP_KEY) : null
+    this._startTrip({
+      base: GARDEN_STEPS, garden: true, retry: true, goal: () => false,              // (it ends at the door, not at the bed)
+      ...(T ? { budget: T.budget, left } : {}),
+      onFaint: () => { this._flowersToTable(); this._tableTop(false); if (f) { f.hidden = false; f.tileX = MAP.bed[0] + 1; f.tileY = MAP.bed[1]; f.pose = { dy: 0, sy: 1, sx: -1 } } },
+      onWake: async () => { await this._rec(14, true); this._mayGoOut = true; return true },      // "You went down among the flowers..."
+    })
+  }
+  // the knife swung near Fergus: if it would have caught him, he is a step out of its way (away from you), with a word
+  knifeSwung({ tiles }) {
+    const f = this._fearghas
+    if (!f || f.hidden || this._fearghasGone || this._dodging) return
+    if (!tiles.some(([c, r]) => c === f.tileX && r === f.tileY)) return
+    this._dodging = true
+    const p = [Math.floor(this.player.logicalX / TS), Math.floor(this.player.logicalY / TS)], hit = new Set(tiles.map(t => t.join(',')))
+    let best = null, bd = -1
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+      const c = f.tileX + dx, r = f.tileY + dy
+      if (!this._free(c, r) || hit.has(c + ',' + r) || (c === p[0] && r === p[1])) continue
+      const d = Math.hypot(c - p[0], r - p[1]); if (d > bd) { bd = d; best = [c, r] }
+    }
+    const [ga, en] = DODGE[(this._dodges = (this._dodges ?? -1) + 1) % DODGE.length]
+    this._caption?.setColor(INK.fearghas); this._caption?.show(ga, en, 2200)
+    Promise.resolve(best ? this._step(f, best[0], best[1]) : null).then(() => { if (this._dead) return; f.pose = { dy: 0, sy: 1, sx: p[0] < f.tileX ? -1 : 1 }; this._redraw(); this._dodging = false })
+  }
+  // the flowers in his pack, onto the table (Fergus puts them there when he carries him in; he lays them there himself)
+  _packFlowers() { return (this.player?.inventory?.slots || []).reduce((n, it) => n + (it?.type === 'flower' ? (it.quantity || 1) : 0), 0) }
+  _tableFlowers() { return GameState.getEncounterLayout(TABLE_KEY)?.flowers || {} }
+  _flowersToTable() {
+    const inv = this.player?.inventory; if (!inv) return 0
+    const pile = { ...this._tableFlowers() }
+    let n = 0
+    inv.slots.forEach((it, i) => { if (it?.type === 'flower') { pile[it.subtype] = (pile[it.subtype] || 0) + (it.quantity || 1); n += it.quantity || 1; inv.removeItem(i) } })
+    if (n) { GameState.setEncounterLayout(TABLE_KEY, { flowers: pile }); saveInventory(inv) }
+    return n
+  }
+  // in at the door, on the garden trip: with steps to spare and flowers, he has done it: the steps stop, the flowers go on the
+  // table, Fergus has him put them in the vase (node 15), and reads it (_vaseReading); with none, "No flowers?", and the garden is
+  // still there
+  async _backFromGarden(T) {
+    const f = this._fearghas
+    if (f) { this._fearghasGone = false; f.hidden = false; f.tileX = 6; f.tileY = 4; f.pose = { dy: 0, sy: 1, sx: -1 } }       // by the window, where he watched
+    this._sleeper(false); this.perspectiveGround._playerHidden = false
+    this._setTop('bed', 'assets/tigh/bedTopEmpty.png')
+    this._locked = false; this.narrativeInProgress = false               // (locked, the camera would take him to Fergus)
+    this._placePlayer([MAP.door[0], MAP.door[1] - 1])                 // just in at the door
+    this._tableTop(false)
+    if (!this._dayIn) { this._dayIn = true; await this._openCurtain(1) }      // (the day is in: he left it so)
+    await this.wait(400); await this.until(() => !this._bratting && !this._hold); if (this._dead) return
+    this._showPad?.()
+    if (!this._packFlowers() && !Object.keys(this._tableFlowers()).length) {
+      await this._rec(16, true)                                        // "No flowers? The garden's still there."
+      this._mayGoOut = true
+      this._gardenTrip(T.left)
+      return
+    }
+    this._flowersToTable(); await this._tableTop(false)
+    GameState.setEncounterLayout(TRIP_KEY, { left: 0 })
+    GameState.addNote('rec_garden')
+    await this._rec(15, true)                                          // "Back. Leave them in the vase, and I'll show you something."
+    if (this._dead) return
+    this._vaseReading()
+  }
+  // The vase, with the flowers he brought (ui/vase/vaseToy.js): he puts them in it as he likes, and blows out the candle when he is
+  // done; the smoke drifts over them, and Fergus reads them (ui/vase/readings.js), then: to bed (node 17), and the next morning,
+  // the brooch. Closed before the candle is out, it waits on the table ("Not yet? It will keep.", node 18; the moon offers it).
+  _vaseReading() {
+    if (this._vaseOpen || this._dead) return
+    const stock = { ...this._tableFlowers() }
+    this._vasePending = false; this._dropZone('vase')
+    this._hold = true
+    if (this.player?.pathQueue) this.player.pathQueue.length = 0
+    let read = false
+    const v = this._vase = openVase({
+      scene: this, stock, reading: true,
+      onSmokeDone: async () => {
+        if (read || this._dead) return
+        read = true
+        await this.wait(900); if (this._dead) return
+        // what the flowers say, and then "Enough of that. To bed with you." (node 17): one passage of Fergus's, in the scrolling text.
+        // (The readings are in English for now: shown as the main line until they have their Irish.)
+        const said = readVase(v.flowers, v._view.readingOrder()).map(l => l.ga ? { ...l, speaker: 'fearghas' } : { ga: l.en, en: '', speaker: 'fearghas' })
+        const end = this._nodeLines(await this._recNode(17)).map(l => ({ ...l, speaker: 'fearghas' }))
+        await v.speak([...said, ...(end.length ? end : [{ ga: 'Codladh anois.', en: 'Sleep now.', speaker: 'fearghas' }])])
+        v.close()
+      },
+      onClose: async () => {
+        if (this._dead) return
+        if (!read) {                                                   // not yet: it waits on the table
+          this._hold = false; this._vasePending = true
+          this._lookZone('vase', [6, 6], { ga: 'Vása', en: 'Vase' })
+          await this._rec(18)                                          // "Not yet? It will keep."
+          return
+        }
+        const second = GameState.hasNote('rec_back')                  // (the second vase: after the back garden)
+        GameState.addNote(second ? 'rec_vase2' : 'rec_vase')
+        await this._tableTop(false)
+        this._hold = false
+        await this._toMorning(second ? () => this._broochMorning() : () => this._askMorning())
+      },
+    })
+    if (!v) this._hold = false
+  }
+  // after the garden (a reload, or in again at the door): the flowers on the table, Fergus by the window, the door his
+  async _homeAfterGarden() {
+    const f = this._fearghas, pgr = this.perspectiveGround, door = this.entryData?.entryEdge === 'door'
+    if (f) { this._fearghasGone = false; f.hidden = false; f.tileX = 6; f.tileY = 4; f.pose = { dy: 0, sy: 1, sx: -1 } }
+    document.getElementById('landfall-veil')?.remove()
+    this._tableTop(false)
+    if (door) {
+      this._setTop('bed', 'assets/tigh/bedTopEmpty.png'); this._sleeper(false); pgr._playerHidden = false
+      this._locked = false; this.narrativeInProgress = false
+      this._placePlayer([MAP.door[0], MAP.door[1] - 1])
+    }
+    if (!this._dayIn) { this._dayIn = true; await this._openCurtain(1) }
+    if (this._dead) return
+    if (door) this._showPad?.()
+    else { this._getUp(); this._rise() }
+    this._mayGoOut = true
+    await this.wait(700); if (this._dead) return
+    this._vaseReading()                                    // the flowers are on the table: to the vase with them (the moon is the knife's, so no zone)
+  }
+  // fainted in the garden: carried in, and in bed; his flowers on the table; Fergus by him as he wakes. Then up, and again.
+  async _wakeFromGarden() {
+    const pgr = this.perspectiveGround, f = this._fearghas
+    if (!document.getElementById('tigh-dark')) {
+      const d = document.createElement('div'); d.id = 'tigh-dark'
+      d.style.cssText = 'position:fixed;inset:0;background:#000;z-index:1000001;pointer-events:none'
+      document.body.appendChild(d)
+    }
+    document.getElementById('landfall-veil')?.remove()
+    this._recovering = true; this._mayGoOut = false
+    this._stowArmour?.(); this.player.setArmorVisible?.(false)
+    this._locked = true; this.narrativeInProgress = true; this._hold = true
+    this._setTop('bed', 'assets/tigh/bedTop.png'); this._sleeper(true); pgr._playerHidden = true; this._placePlayer(MAP.bed)
+    if (f) { this._fearghasGone = false; f.hidden = false; f.tileX = MAP.bed[0] + 1; f.tileY = MAP.bed[1]; f.pose = { dy: 0, sy: 1, sx: -1 } }
+    this._flowersToTable(); await this._tableTop(false)
+    if (!this._rainHandle) this._rainHandle = this._cabinRain?.(2600)
+    if (!this._dayIn) { this._dayIn = true; await this._openCurtain(1) }
+    await this.wait(1400); if (this._dead) return
+    this._openEyes(async () => {
+      this._setTop('bed', 'assets/tigh/bedTopEmpty.png'); this._sleeper(false); pgr._playerHidden = false; this._placePlayer(MAP.bed); this._redraw()
+      this._rise?.(); this._locked = false; this.narrativeInProgress = false; this._showPad?.()
+      await this._rec(14, true); if (this._dead) return               // "You went down among the flowers..."
+      this._mayGoOut = true; this._hold = false
+      this._gardenTrip()
+    })
+  }
+  // to bed: a fade, and the next morning (next: what it brings; after the first vase, he asks to begin; FOR NOW, after the
+  // second, the brooch)
+  async _toMorning(next) {
+    const d = document.createElement('div'); d.id = 'tigh-dark'
+    d.style.cssText = 'position:absolute;inset:0;background:#000;z-index:9;pointer-events:none;opacity:0;transition:opacity 0.9s ease'
+    ;(document.getElementById('gameContainer') || document.body).appendChild(d)
+    requestAnimationFrame(() => { d.style.opacity = '1' })
+    await this.wait(1400); if (this._dead) return
+    d.remove()
+    await next()
+  }
+
+  // The morning after the vase: he is up, and asks to begin (node 19). Fergus, by the window: one more day (node 20), and the
+  // choice is his. Insist: Fergus gives him the brooch there and then (_broochGiving). Be patient: the back garden has gone
+  // wild; cut a path to the yew, and count the strokes (gairdinCul.js); the door is his.
+  async _askMorning() {
+    const f = this._fearghas, pgr = this.perspectiveGround
+    this._locked = true; this.narrativeInProgress = true; this._lockBrooch()
+    this._setTop('bed', 'assets/tigh/bedTop.png'); this._sleeper(true); pgr._playerHidden = true; this._placePlayer(MAP.bed)
+    if (f) { this._fearghasGone = false; f.hidden = false; f.tileX = 6; f.tileY = 4; f.pose = { dy: 0, sy: 1, sx: -1 } }       // by the window
+    this._tableTop(false)
+    if (!this._dayIn) { await this._openCurtain(1); this._dayIn = true }
+    await new Promise(res => this._openEyes(res)); if (this._dead) return
+    this._rise(); this._locked = false; this.narrativeInProgress = false; this._showPad()
+    await this._rec(19); if (this._dead) return                       // "I'm stronger today. Let me begin." "Stronger than yesterday. Not strong."
+    await this._rec(20, true); if (this._dead) return                 // "Give it one more day." I'm ready now / I'll be patient
+    if (GameState.hasNote('rec_insist')) { await this._broochGiving(true); return }
+    GameState.addNote('rec_patient')                                    // (the option says so; if the card went some other way, patience)
+    this._hold = false; this._mayGoOut = true
+  }
+  // a reload on the day of patience: up by the bed, Fergus by the window, the door his
+  async _upForBack() {
+    const f = this._fearghas
+    if (f) { this._fearghasGone = false; f.hidden = false; f.tileX = 6; f.tileY = 4; f.pose = { dy: 0, sy: 1, sx: -1 } }
+    this._tableTop(false)
+    document.getElementById('landfall-veil')?.remove()
+    if (!this._dayIn) { this._dayIn = true; await this._openCurtain(1) }
+    if (this._dead) return
+    this._getUp(); this._rise()
+    this._mayGoOut = true
+  }
+  // in at the door on the day of patience: with nothing, "Nothing? It's all still out there." (node 22), and out again if he
+  // likes; with something, yesterday's flowers go from the vase and his go on the table, a word from Fergus (the yew: node 21;
+  // no yew: node 23), and the vase again (_vaseReading: the second)
+  async _backFromBack() {
+    const f = this._fearghas, pgr = this.perspectiveGround
+    if (f) { this._fearghasGone = false; f.hidden = false; f.tileX = 6; f.tileY = 4; f.pose = { dy: 0, sy: 1, sx: -1 } }
+    this._sleeper(false); pgr._playerHidden = false
+    this._setTop('bed', 'assets/tigh/bedTopEmpty.png')
+    this._locked = false; this.narrativeInProgress = false
+    this._placePlayer([MAP.door[0], MAP.door[1] - 1])
+    this._tableTop(false)
+    if (!this._dayIn) { this._dayIn = true; await this._openCurtain(1) }
+    await this.wait(400); await this.until(() => !this._bratting && !this._hold); if (this._dead) return
+    this._showPad?.()
+    if (!this._packFlowers()) { await this._rec(22); this._mayGoOut = true; return }
+    const yew = (this.player?.inventory?.slots || []).some(it => it?.id === 'blath_iur')
+    GameState.setEncounterLayout(TABLE_KEY, { flowers: {} })                // (yesterday's are thrown out: the vase is his again)
+    GameState.setEncounterLayout('vase_table', [])
+    this._flowersToTable(); await this._tableTop(false)
+    GameState.addNote('rec_back')
+    await this._rec(yew ? 21 : 23, true)                                // "You went to the yew." / "The vase is empty. Fill it."
+    if (this._dead) return
+    this._vaseReading()
+  }
+  // a reload with the knife already his: up by the bed, the door open to him
+  async _upWithKnife() {
+    const f = this._fearghas
+    if (f) { this._fearghasGone = false; f.hidden = false; f.tileX = 6; f.tileY = 4; f.pose = { dy: 0, sy: 1, sx: -1 } }
+    this._tableTop(false)
+    document.getElementById('landfall-veil')?.remove()
+    if (!this._dayIn) { this._dayIn = true; await this._openCurtain(1) }
+    if (this._dead) return
+    this._getUp(); this._rise()
+    this._mayGoOut = true
+    this._gardenTrip()
+  }
+  // the knife, onto the moon: it shows there a moment (in the garden it stays: effects/cutting.js)
+  _knifeToMoon() {
+    const h = this.joystick?._hubDom; if (!h) return
+    const r = h.getBoundingClientRect(); if (!(r.width > 0)) return
+    const el = document.createElement('div')
+    el.style.cssText = `position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:1000010;`
+    el.innerHTML = KNIFE_ON_MOON
+    document.body.appendChild(el)
+    const a = el.animate([{ opacity: 0, transform: 'translateY(30%) scale(0.7)' }, { opacity: 1, transform: 'translateY(0) scale(1.15)', offset: 0.25 },
+      { opacity: 1, transform: 'scale(1)', offset: 0.7 }, { opacity: 0, transform: 'scale(1)' }], { duration: 1800, easing: 'ease-out', fill: 'both' })
+    a.onfinish = () => el.remove(); setTimeout(() => el.remove(), 2400)
+  }
+  // FOR NOW (until the garden is built): the morning after the second stew is the old morning's end. He wakes; Fergus lifts
+  // the chest's lid, throws the brooch into it (tighFhearghaisRescue.dlg nodes 3 and 4), and goes out. The chest is his.
+  async _broochMorning() {
+    const f = this._fearghas, pgr = this.perspectiveGround
+    this._locked = true; this.narrativeInProgress = true; this._lockBrooch()
+    this._setTop('bed', 'assets/tigh/bedTop.png'); this._sleeper(true); pgr._playerHidden = true; this._placePlayer(MAP.bed)
+    if (f) { this._fearghasGone = false; f.hidden = false; f.tileX = MAP.bed[0] + 1; f.tileY = MAP.bed[1]; f.pose = { dy: 0, sy: 1, sx: -1 } }
+    this._tableTop(false)
+    if (!this._dayIn) { await this._openCurtain(1); this._dayIn = true }          // (a reload: the day is already in)
+    await new Promise(res => this._openEyes(res)); if (this._dead) return
+    await this._broochGiving()
+  }
+  // Fergus lifts the chest's lid, throws the brooch into it, and goes out. up: he is on his feet already (he insisted), and is
+  // held while it happens, where he stands
+  async _broochGiving(up = false) {
+    const f = this._fearghas
+    if (up) { this._hold = true; this.narrativeInProgress = true; if (this.player?.pathQueue) this.player.pathQueue.length = 0 }
+    if (GameState.hasNote('got_knife')) {                 // first, his knife back: it was lent for the garden (and the moon is the moon again)
+      GameState.removeNote('got_knife'); this._knife?.destroy(); this._knife = null
+      this._caption?.setColor(INK.fearghas); this._caption?.show('Mo scian, más é do thoil é.', 'My knife, if you please.', 2600)
+      await this.wait(1300); if (this._dead) return
+    }
+    await this._walk([MAP.chestTile[0] + 1, MAP.chestTile[1]]); if (this._dead) return
+    await this._liftLid(); if (this._dead) return
+    await this._walk(MAP.throwFrom); if (this._dead) return
+    await this._talk(1, 3); if (this._dead) return                   // "Students wear the brooch of Skye."
+    await this._throwBrooch(); if (this._dead) return
+    await this._talk(1, 4); if (this._dead) return                   // "This one is for you"; no cattle; the path of the blade
+    await this._walk([MAP.door[0], MAP.door[1] - 1]); if (this._dead) return
+    this._setDoor(DOOR_OPEN)
+    await this.wait(1600); if (this._dead) return
+    await this._walk(MAP.door)
+    f.hidden = true
+    const z = this.interactables.findIndex(o => o.getData?.('id') === 'fearghas')
+    if (z > -1) { this.interactables[z].destroy(); this.interactables.splice(z, 1) }
+    await this.wait(250)
+    this._setDoor(DOOR_CLOSED)
+    this._rainHandle?.stop(4000)
+    await this.wait(1300)
+    this._recovering = false
+    if (up) this._hold = false
+    this._getUp(up)
+  }
+  async _eatStew() {
+    if (!this._stewOnTable || this._hold || this._ateStew) return
+    this._hold = true
+    if (this.player?.pathQueue) this.player.pathQueue.length = 0
+    this._slurp()
+    this._dropZone('stew')
+    await this._tableTop(false)
+    this._stewOnTable = false; this._ateStew = true
+    await this._lines(STEW2.eat)
+    this._hold = false
+  }
+  // the table's top, with the bowl on it or without
+  async _tableTop(stew) {
     const b = this._bld('table'); if (!b) return
     const top = await this._img('assets/tigh/tableTop.png')
-    if (this._dead || !top.naturalWidth) return
-    const c = document.createElement('canvas'); c.width = top.naturalWidth; c.height = top.naturalHeight
+    const pile = Object.entries(this._tableFlowers()).filter(([, n]) => n > 0)
+    if (!stew && !pile.length) { b.topCanvas = top; this._redraw(); return }
+    const c = document.createElement('canvas'); c.width = top.width; c.height = top.height
     const g = c.getContext('2d'); g.imageSmoothingEnabled = false
     g.drawImage(top, 0, 0)
-    const X = 3, Y = 14                                     // its corner, in the top's own pixels (48 x 24, the near edge at the bottom)
-    const px = (x, y, col) => { g.fillStyle = col; g.fillRect(X + x, Y + y, 1, 1) }
-    g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(X + 1, Y + 1, 11, 9)                       // its shadow
-    g.fillStyle = '#4a321c'; g.fillRect(X, Y, 11, 10)                                      // the frame
-    for (let r = 0; r < 8; r++) for (let f = 0; f < 9; f++) px(1 + f, 1 + r, (f + r) % 2 ? '#d6cbae' : '#9e8c68')
-    px(5, 4, '#e2bb4d'); px(5, 5, '#b8902c')                // the king in the well
-    for (const [x, y] of [[5, 1], [1, 4], [9, 4], [5, 8]]) px(x, y, '#26282b')             // the host round the edges
+    if (pile.length) {                                                 // the flowers he brought, laid in a bunch: stems to the east, heads west
+      let k = 0
+      for (const [key, n] of pile) for (let i = 0; i < Math.min(n, 4) && k < 14; i++, k++) {
+        const [a, b2] = FLOWER_INK[key] || ['#e8e0c0', '#c0b080'], y = 16 + (k % 5), x = 23 + ((k * 3) % 7) - (k % 2)
+        g.fillStyle = '#3f6a34'; g.fillRect(x + 2, y, 9 - (k % 3), 1)
+        g.fillStyle = a; g.fillRect(x, y - 1, 2, 2); g.fillStyle = b2; g.fillRect(x + (k % 2), y - (k % 2), 1, 1)
+      }
+      if (!stew) { b.topCanvas = c; this._redraw(); return }
+    }
+    if (stew === 'knife') {                                            // (or his knife, there: a horn handle, a bright edge)
+      const px = (x, y, w, col) => { g.fillStyle = col; g.fillRect(x, y, w, 1) }
+      px(7, 15, 4, '#2a1a0e'); px(7, 14, 4, '#7a5131'); px(8, 14, 2, '#94673f'); px(11, 13, 1, '#c9b27a'); px(11, 14, 1, '#c9b27a')
+      px(12, 13, 7, '#8f8a80'); px(12, 14, 6, '#dcd6c6'); px(18, 14, 1, '#b9b3a3'); px(12, 15, 6, '#3b352c')
+      b.topCanvas = c; this._redraw(); return
+    }
+    const bowl = await this._img('assets/tigh/prop_stew.png')
+    g.drawImage(bowl, 6, 10)                                           // on the near west end, where he will stand
     b.topCanvas = c; this._redraw()
   }
-  _openBoard(game = false) {
-    if (this._ficheallOpen || this._dead) return
-    const dx = this.player.logicalX - 7 * TS, dy = this.player.logicalY - 6.5 * TS   // from the middle of the table (cells 6,6 and 7,6)
-    const side = this._q.get('side') || (Math.abs(dy) >= Math.abs(dx) ? (dy > 0 ? 'south' : 'north') : (dx < 0 ? 'west' : 'east'))
-    this._board = game ? openFicheall({ scene: this }) : openTable({ scene: this, side })   // each sets this._ficheallOpen while it is up
+  // two quick slurps (made, not recorded)
+  _slurp() {
+    const c = this._audio(); if (!c) return
+    try {
+      for (const at of [0, 0.42]) {
+        const t = c.currentTime + at, n = this._noise(c, 320), bp = c.createBiquadFilter(), g = c.createGain()
+        bp.type = 'bandpass'; bp.Q.value = 3; bp.frequency.setValueAtTime(500, t); bp.frequency.exponentialRampToValueAtTime(1700, t + 0.28)
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.22, t + 0.05); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.3)
+        n.connect(bp); bp.connect(g); g.connect(c.destination); n.start(t)
+      }
+    } catch (_) {}
+  }
+  // lines as captions, one after another: { who: 'f' | 'p', ga, en, ms }
+  async _lines(list) {
+    for (const l of list) {
+      if (this._dead) return
+      const ms = l.ms || 3000
+      this._caption?.setColor(l.who === 'p' ? PLAYER_INK : INK.fearghas)
+      this._caption?.show(l.ga, l.en, ms)
+      await this.wait(ms + 300)
+    }
+  }
+  // into bed, and the eyes close (the black stays until whatever comes next takes it: _openEyes, or a dream)
+  async _lieDown() {
+    const dark = document.createElement('div')
+    dark.id = 'tigh-dark'
+    dark.style.cssText = 'position:fixed;inset:0;background:#000;z-index:1000001;pointer-events:none;opacity:0;transition:opacity 1400ms ease-in'
+    document.body.appendChild(dark)
+    requestAnimationFrame(() => { dark.style.opacity = '1' })
+    await this.wait(1500)
+    if (this._dead) return
+    this._setTop('bed', 'assets/tigh/bedTop.png'); this._sleeper(true)
+    this.perspectiveGround._playerHidden = true
+    this._placePlayer(MAP.bed); this._redraw()
+  }
+  // up out of bed (after _openEyes)
+  _rise() {
+    this._setTop('bed', 'assets/tigh/bedTopEmpty.png'); this._sleeper(false)
+    this.perspectiveGround._playerHidden = false
+    this._placePlayer(MAP.bed); this._redraw()
   }
 
   // ── looking at things (skyeLook.js): the moonTile offers a ? (the chest); a tap shows the words as a caption, or does the thing ──
   checkProximityInteractions() {                          // nothing happens by itself here: it is offered, not forced
-    if (!this.player || this._locked || this._dead || !this._spent || this._ficheallOpen) return
+    if (!this.player || this._locked || this._hold || this._dead || !this._spent || this._vaseOpen || this._stewOpen || this._dreamOpen) return
     if (this._walkIntoDoor()) return                              // the door, once he is dressed: walk into it (undressed, he says he will not)
     checkLook(this, {
-      types: this._spot ? [] : this._dressed ? ['examine'] : ['chest'],      // the chest: nothing else is offered until he is dressed (nothing while the hoop is shown)
+      types: this._spot ? [] : [...(this._recovering || this._dressed ? ['examine'] : ['chest']), ...(this._stewOnTable ? ['stew'] : []), ...(this._knifeOnTable ? ['knife'] : []), ...(this._vasePending ? ['vase'] : [])],      // the chest: nothing else is offered until he is dressed (nothing while the hoop is shown)
       icon: (id) => lookIcon(LOOK_KINDS[id] || 'look'),
       onLook: (id) => {
         if (id === 'chest') { this._openChest(); return true }
-        if (id === 'ficheall') { this._openBoard(); return true }
+        if (id === 'stew') { this._eatStew(); return true }
+        if (id === 'knife') { this._takeKnife(); return true }
+        if (id === 'vase') { this._vaseReading(); return true }
         return false
       },
     })
@@ -599,6 +1310,7 @@ export class TighFhearghais extends SkyeScene {
     if (this._exiting || !this.player) return false
     const c = Math.floor(this.player.logicalX / TS), r = Math.floor(this.player.logicalY / TS)
     if (c !== MAP.door[0] || r !== MAP.door[1]) { this._refused = false; return false }
+    if (!this._dressed && this._mayGoOut) { const door = this._doorZones?.[0]?.getData?.('door'); if (door) this._triggerDoor(door); return true }      // in his léine: out (the brat goes on outside, tighAmuigh.js)
     if (!this._dressed) {                                  // he will not go out in his shirt
       if (!this._refused) { this._refused = true; this._caption?.show('Ní rachaidh mé amach i mo léine.', "I'll not go out in my shirt.", 3200) }
       return false
@@ -609,7 +1321,8 @@ export class TighFhearghais extends SkyeScene {
     return true
   }
 
-  // the first time the hoop is his: its south arc pulses (the way out is south) until he takes a step that way
+  // KEPT, NOT USED (the four buttons teach the walking now): the hoop's south arc pulses until he takes a step that way.
+  // Call _southHint() once the hoop is his and the way out is wanted; _southHintTick() (in update) puts it out.
   _southHint() {
     const j = this.joystick
     if (!j?.highlight) return
@@ -627,7 +1340,7 @@ export class TighFhearghais extends SkyeScene {
   // out of the door: the morning is over for good, and the way is lit
   _triggerDoor(door) {
     if (this._exiting) return
-    try { GameState.addNote('tigh_done') } catch (_) {}
+    try { if (!(this._recovering && GameState.hasNote('rec_knife'))) GameState.addNote('tigh_done') } catch (_) {}      // (out to the garden, in the recovery: not over yet)
     this._setDoor(DOOR_OPEN)                              // it swings open (and sounds) as he goes
     super._triggerDoor(door)
   }
@@ -645,10 +1358,20 @@ export class TighFhearghais extends SkyeScene {
     j.showDirections = () => {}
     j.hideDirections()
   }
+  // Before the hoop is his, the way round is the four buttons round the moon, from the moment he has risen (_getUp).
+  _showPad() {
+    const j = this.joystick
+    if (!j || this._hoopGiven) return
+    delete j.showDirections                               // (_lockBrooch's nothing: the buttons are shown now)
+    j.setControls?.('buttons')
+    j.showDirections()
+  }
   _giveBrooch(first = false) {                            // first: the hoop has just become his (not a return to the room)
     const j = this.joystick
     this._hoopGiven = true
+    if (first) GameState.addNote('rec_brooch')            // (out of doors too, the hoop now: perspectiveScene.js _padTillBrooch)
     if (!j) return
+    j.setControls?.('brooch')                             // the buttons give way to the hoop
     delete j.showDirections
     if (j._canvas) j._canvas.style.transition = 'opacity 1.6s ease'
     j.showDirections()
@@ -915,11 +1638,58 @@ export class TighFhearghais extends SkyeScene {
       return [pt(u0, v0), pt(u1, v0), pt(u1, v1), pt(u0, v1)]
     }
     const fill = (pts, col, a) => { g.fillStyle(col, a); g.fillPoints(pts, true) }
+    // The light on the floor goes under the table, not over it: what the table hides of it (its outline on the screen: the hull of
+    // its eight corners) is cut out of each pane before it is painted.
+    const hull = this._hullOf([[6, 6, 0], [8, 6, 0], [8, 7, 0], [6, 7, 0], [6, 6, 0.92], [8, 6, 0.92], [8, 7, 0.92], [6, 7, 0.92]].map(([c, r, u]) => P(c, r, u)))
+    const lit = (pts, col, a) => { for (const piece of this._minus(pts, hull)) if (piece.length > 2) fill(piece, col, a) }
     for (const [q, n, m, gap] of [[floor, 2, 2, 0.035]]) {
-      fill(paneQuad(floor, 0, 0, 1, 1, -0.06), 0xf2d6e0, 0.06 * D.k)      // a soft spread behind the panes
-      for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) fill(paneQuad(q, i, j, n, m, gap), 0xf4dce6, 0.14 * D.k)
+      lit(paneQuad(floor, 0, 0, 1, 1, -0.06), 0xf2d6e0, 0.06 * D.k)       // a soft spread behind the panes
+      for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) lit(paneQuad(q, i, j, n, m, gap), 0xf4dce6, 0.14 * D.k)
     }
     for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) fill(paneQuad(wall, i, j, 2, 2, 0.03), 0xfbe6ec, 0.44 * D.k)   // the window itself, pale and rose
+  }
+
+  // screen-space geometry for the window light: the convex hull of some points, and a convex polygon less a convex hull (as
+  // convex pieces: for each edge of the hull, the part outside it and inside all the edges before it)
+  _hullOf(ps) {
+    const p = ps.filter(q => q && isFinite(q.x) && isFinite(q.y)).map(q => ({ x: q.x, y: q.y })).sort((a, b) => a.x - b.x || a.y - b.y)
+    if (p.length < 3) return []
+    const cr = (o, a, b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x), lo = [], up = []
+    for (const q of p) { while (lo.length > 1 && cr(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q) }
+    for (const q of [...p].reverse()) { while (up.length > 1 && cr(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop(); up.push(q) }
+    return lo.slice(0, -1).concat(up.slice(0, -1))
+  }
+  _minus(poly, hull) {
+    if (!poly?.length || hull.length < 3) return [poly]
+    const side = (a, b, q) => (b.x - a.x) * (q.y - a.y) - (b.y - a.y) * (q.x - a.x)      // > 0: inside (the hull runs that way round)
+    const clip = (pts, a, b, keepIn) => {
+      const out = []
+      for (let i = 0; i < pts.length; i++) {
+        const P0 = pts[i], P1 = pts[(i + 1) % pts.length], s0 = side(a, b, P0), s1 = side(a, b, P1)
+        const in0 = keepIn ? s0 >= 0 : s0 < 0, in1 = keepIn ? s1 >= 0 : s1 < 0
+        if (in0) out.push(P0)
+        if (in0 !== in1) { const k = s0 / (s0 - s1); out.push({ x: P0.x + (P1.x - P0.x) * k, y: P0.y + (P1.y - P0.y) * k }) }
+      }
+      return out
+    }
+    const pieces = []
+    let rest = poly.map(q => ({ x: q.x, y: q.y }))
+    for (let i = 0; i < hull.length && rest.length > 2; i++) {
+      const a = hull[i], b = hull[(i + 1) % hull.length]
+      pieces.push(clip(rest, a, b, false))
+      rest = clip(rest, a, b, true)
+    }
+    return pieces
+  }
+
+  // On the hearth's low step he stands up on it (the step is 0.17 of a tile high: see the PGR's playerLiftTiles), rising as he
+  // steps onto it from the floor in front.
+  playerLiftTiles() {
+    const p = this.player; if (!p) return null
+    const x = p.logicalX / TS, y = p.logicalY / TS
+    if (x < 3.68 || x > 6.32 || y < 3.9) return null
+    const k = Math.max(0, Math.min(1, (5.0 - y) / 0.5))
+    return k > 0 ? 0.17 * k : null
   }
 
   // The brooch: a small bronze square, tossed from Fergus's hand across the room onto the clothes on the
@@ -990,7 +1760,7 @@ export class TighFhearghais extends SkyeScene {
 
   update(time, delta) {
     if (this._spot && this.joystick) this.joystick.force = 0      // the hoop is being shown: he stays put (only the force is held at 0, so the ring still turns)
-    if (this._ficheallOpen && this.joystick) this.joystick.force = 0      // at the board: he stays put
+    if ((this._vaseOpen || this._stewOpen || this._dreamOpen || this._hold) && this.joystick) this.joystick.force = 0      // at the vase: he stays put
     super.update(time, delta)
     if (!this.perspectiveGround || this._dead) return
     if (this._fearghasGone) this._hideFearghas()
@@ -1011,24 +1781,39 @@ export class TighFhearghais extends SkyeScene {
     this._southHintTick()
     this._dressTick()
     this._drawLid()
+    this._wink(time)
+    this._tripTick()
+  }
+  // the brooch on the brat in the open chest: a small bronze square that winks now and then (until it lifts out to him)
+  _wink(time) {
+    if (!this._winkG) { this._winkG = this.add.graphics().setScrollFactor(0).setDepth(53); this._winkGl = this.add.graphics().setScrollFactor(0).setDepth(54).setBlendMode(Phaser.BlendModes.ADD) }
+    const g = this._winkG, gl = this._winkGl; g.clear(); gl.clear()
+    if (!this._onCloth || this._lidA == null || this._brooch || !this.perspectiveGround) return
+    const p = this._scr(2.5, 6.5, 0.42), k = Math.max(0.15, this._roomLight())
+    const sh = (c) => ((((c >> 16) & 255) * k) << 16) | ((((c >> 8) & 255) * k) << 8) | ((c & 255) * k)
+    g.fillStyle(sh(0x3d2210), 1); g.fillRect(p.x - 4, p.y - 4, 8, 8)
+    g.fillStyle(sh(0xc27a34), 1); g.fillRect(p.x - 2.5, p.y - 2.5, 5, 5)
+    const a = Math.pow(Math.max(0, Math.sin(time / 520)), 14)       // a wink every three seconds or so
+    if (a > 0.05) this._cross(gl, p.x, p.y, a, 7)
   }
 
   // ── getting up, and getting dressed ────────────────────────────────────────
-  _getUp() {
+  _getUp(where = false) {                                 // where: he is up already: leave him where he stands
     const pgr = this.perspectiveGround
     this._setTop('bed', 'assets/tigh/bedTopEmpty.png')
     this._sleeper(false)
     pgr._playerHidden = false
-    this._placePlayer(MAP.bed)
+    if (!where) this._placePlayer(MAP.bed)
     this._locked = false
     this.narrativeInProgress = false
     this._redraw()
     if (!this._dressed) this._lookZone('chest', MAP.chestTile, { ga: 'An cófra', en: 'The chest' })     // his clothes, and the brooch, are in it
+    this._showPad()                                       // up, and no brooch yet: the four buttons
   }
 
   // the brooch lifts out of the chest to him, flares, and the hoop comes in; the lid swings down behind it
   async _broochToHim() {
-    this._broochIn = false
+    this._broochIn = false; this._onCloth = false
     const mk = () => {
       const edge = this.add.rectangle(0, 0, 8, 8, 0x3d2210).setScrollFactor(0).setDepth(60)
       const gem = this.add.rectangle(0, 0, 5, 5, 0xc27a34).setScrollFactor(0).setDepth(61)

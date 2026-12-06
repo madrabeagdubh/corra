@@ -1,0 +1,136 @@
+# tighFhearghaisRecovery -- DRAFT OF THE SPLIT, for discussion (not compiled, not wired in)
+#
+# The rescue conversation (tighFhearghaisRescue.dlg) cut up across the recovery, in playing order.
+# Lines marked (was node N) are yours, moved; lines marked NEW are mine, for you to correct or throw out.
+# Irish is a first draft throughout.
+#
+#   1. in the dark        the drowning; "Lie still."                         [eyes open]
+#   2. the first stew     being fed: who he is, whose guest, why you came    [stewFeeding.js: needs the champion's lines too]
+#   3. the second dream   the hull from below                               [wake]
+#   4. the morning        the curtain, "the better part of two days"
+#   5. the second stew    the bowl on the table: fetch it yourself           [built: stew_two.py, its lines are STEW2]
+#   6. LATER              the front garden (asking to train; the knife)
+#   7. LATER              the brooch (the chest, the clothes, the fee, the path of the blade)
+
+@file skye/tighFhearghais
+@encounter 1
+
+
+# ══════════════════════════════════════════════════════════════════════
+= 1 — in the dark   (as now: node 0)
+
+> Drowning!
+% Ag bá!
+> I am in the grip of black water,
+% Tá mé i ngreim ag an uisce dubh,
+> It fills my throat.
+% líonann sé mo scornach.
+
+< Lie still.
+% Bí socair.
+
+
+# ══════════════════════════════════════════════════════════════════════
+= 2 — the first stew   (one exchange per spoonful; then "Sleep now.")
+#
+# spoonful 1: the drowning (was node 1)
+
+> I was drowning.
+% Bhí mé ag bá.
+
+< It was just a nightmare.
+% Ní raibh ann ach tromluí.
+
+< You are safe. Open up.
+% Tá tú slán. Oscail do bhéal.
+
+# spoonful 2: who he is (was node 2)
+
+> Who are you?
+% Cé tú féin?
+
+< Fergus is my name.
+% Fearghas is ainm dom.
+
+< You are my guest. Another.
+% Mo aoi thú. Ceann eile.
+
+# spoonful 3: why you came. He has already guessed, and does not take it up. (NEW, ending on your node 5 line)
+
+> I came to Skye to learn the sword...
+% Tháinig mé go Ceo chun an claíomh a fhoghlaim...
+
+> from Scáthach.
+% ó Scáthach.
+
+< That's what lures you chiefs to Skye.
+% Sin a mheallann Taoisigh Ghaelacha go Ceo.
+
+< One more.
+% Ceann eile.
+
+# after:
+
+< Sleep now.
+% Codail anois.
+
+
+# ══════════════════════════════════════════════════════════════════════
+= 4 — the morning   (as now: tighFhearghais.dlg node 0, as he draws the curtain)
+
+< Thou hast slept the better part of two days.
+% Chodail tú dhá lá nach mór.
+
+
+# ══════════════════════════════════════════════════════════════════════
+= 5 — the second stew   (NEW; built as STEW2 in tighFhearghais.js)
+
+< Your bowl is on the table.
+% Tá do chuid ar an mbord.
+< Are you well enough to fetch it yourself?
+% An bhfuil tú láidir go leor lena fháil tú féin?
+< Eat it, and back to bed with you.
+% Ith é, agus ar ais sa leaba leat.
+
+# home in time
+< Good. Sleep now.
+% Maith thú. Codail anois.
+
+# fainted (he wakes in bed, Fergus at his side)
+< Not yet, then. It will wait for you.
+% Ní fós, mar sin. Fanfaidh sé.
+
+# ate it, then fainted on the way back
+<  Sleep now.
+%  Codail anois.
+
+
+# ══════════════════════════════════════════════════════════════════════
+= 6 — LATER: the front garden   (to be written: he asks to train; Fergus says no, and hands him the knife)
+
+
+# ══════════════════════════════════════════════════════════════════════
+= 7 — LATER: the brooch   (was nodes 3 and 4, kept together; or the fee could go to the meeting at the cladach)
+
+< Thy clothes are in the chest at the foot of thy bed.
+% Tá do chuid éadaigh sa chófra ag bun do leapa.
+
+< Students wear the brooch of Skye.
+% Chaitheann daltaí dealg an Cheo.
+
+< This one is for you.
+% Duitse an ceann seo.
+
+> But I brought no cattle,
+% Ach níor thugas eallach,
+> nor fine tribute of silver.
+% ná tiarnas breá airgid.
+
+< Doesn't matter.
+% Is cuma.
+< Upon the shore, half-drowned, the sea still running from thee:
+% Cois trá, leathbháite, an fharraige fós ag sileadh uait:
+< thy case was made.
+% déanadh do chás.
+< I will set thee on the path of the blade.
+% Cuirfidh mé ar bhóthar an chlaímh thú.

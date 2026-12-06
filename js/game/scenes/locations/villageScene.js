@@ -22,6 +22,8 @@ export default class VillageScene extends PerspectiveScene {
   getAmbient()     { return 0x3a2218 }
   getPlayerLight() { return { color: 0xffcc88, intensity: 1.6, radius: 220 } }
   getWisps()       { return [] }
+  hospitality()    { return true }        // the hall: the brat comes off at the door (effects/brat.js)
+  knifeCuts()      { return false }       // (and the knife stays in its sheath)
 
   // ── Preload ────────────────────────────────────────────────────────────────
   // ROOT CAUSE FIX for the NPC "blue circle" fallback and the wrong

@@ -78,6 +78,7 @@ import * as PGRFarBackdrop from './pgr/pgrFarBackdrop.js'
 import * as PGRBanks from './pgr/pgrWaterBanks.js'
 import * as PGRPlayer from './pgr/pgrPlayerBoat.js'
 import { backViewCanvas } from './backView.js'
+import { leineCanvas, figureMetrics, mirrorMetrics } from './leine.js'
 
 
 // Map GIDs 839/840 are flat single-colour grass (839 has zero pixel
@@ -426,7 +427,8 @@ export default class PerspectiveGroundRenderer {
     const sprite   = this._player.sprite
     const texKey   = sprite.texture?.key
     const frameKey = sprite.frame?.name ?? this._player.currentFrameName
-    const cacheKey = `${texKey}::${frameKey}`
+    const leine    = /unarmored/.test(texKey || '') && !!this.scene?.playerLeine?.()          // out of his armour, in a scene that dresses him: his léine (leine.js)
+    const cacheKey = `${texKey}::${frameKey}::${leine ? 'leine' : ''}`
     if (cacheKey === this._playerFrameKey && this._playerCanvas) return
     try {
       const tex = this.scene.textures.get(texKey)
@@ -445,10 +447,15 @@ export default class PerspectiveGroundRenderer {
       const tCtx = tc.getContext('2d')
       tCtx.imageSmoothingEnabled = false
       tCtx.drawImage(src, cutX, cutY, cutWidth, cutHeight, 0, 0, cutWidth, cutHeight)
-      this._playerCanvas   = tc
+      let pc = tc
+      if (leine) { try { pc = leineCanvas(tc) } catch (_) { pc = tc } }
+      this._playerCanvas   = pc
+      this._playerLeine    = leine
       this._playerFrameKey = cacheKey
+      // where his head, shoulders and knees are (the brat hangs from them: brat.js)
+      try { this._figMetrics = figureMetrics(pc.getContext('2d').getImageData(0, 0, pc.width, pc.height)); this._figMetricsBack = mirrorMetrics(this._figMetrics) } catch (_) { this._figMetrics = this._figMetricsBack = null }
       // seen from behind (facing away from the camera): generated once per frame key
-      try { this._playerBackCanvas = backViewCanvas(tc) } catch (_) { this._playerBackCanvas = null }
+      try { this._playerBackCanvas = backViewCanvas(pc) } catch (_) { this._playerBackCanvas = null }
       console.log('[PGR v8] player canvas refreshed -', cacheKey, cutWidth, 'x', cutHeight)
     } catch(e) {
       console.warn('[PGR v8] could not build player canvas:', e.message)

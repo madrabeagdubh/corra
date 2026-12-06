@@ -11,6 +11,7 @@ import { SkyeGairdin } from './skyeGairdin.js'
 import { SkyeFaiche } from './skyeFaiche.js'
 import { TighFhearghais } from './tighFhearghais.js'
 import { TighAmuigh } from './tighAmuigh.js'
+import { GairdinCul } from './gairdinCul.js'
 import skyeFlora from './skyeFlora.js'
 import FarShips from '../../../effects/farShips.js'
 
@@ -57,4 +58,4 @@ export class SkyeDun extends SkyeScene {
   getMapKey() { return 'skye_dun' }
 }
 
-export const SKYE_SCENES = [SkyeCladach, SkyeGairdin, SkyeLoch, SkyeMachaire, SkyeFaiche, SkyeDroichead, SkyeDun, TighFhearghais, TighAmuigh]
+export const SKYE_SCENES = [SkyeCladach, SkyeGairdin, SkyeLoch, SkyeMachaire, SkyeFaiche, SkyeDroichead, SkyeDun, TighFhearghais, TighAmuigh, GairdinCul]

@@ -83,6 +83,11 @@ import MeleeBout, { prepareSword } from '../../combat/meleeBout.js'
 import RouteDraw             from '../../input/routeDraw.js'
 import PGRView              from '../../effects/pgrView.js'
 import { quality }          from '../../systems/quality.js'
+import { brat }             from '../../effects/brat.js'
+import { createItem }       from '../../ui/inventory/itemDefinitions.js'
+import { createStepMeter }  from '../../ui/steps/stepMeter.js'
+import { createCutting }    from '../../effects/cutting.js'
+import { figureBox, impactRing } from './skye/dustDash.js'
 
 // Above the conversation card, which sits around 2000.
 const PROMPT_EASCA_DEPTH = 100000
@@ -239,6 +244,11 @@ export default class PerspectiveScene extends BaseLocationScene {
     const _cid = GameState.heroIdOf(champion)
     if (_cid) GameState.init(_cid)
     restoreInventory(this.player)                                  // the pack you carried here
+    if (new URLSearchParams(location.search).get('brat') === '1') this._giveBrat()      // (dev: the brat, wherever you start)
+    this._bratEnter()                                              // the brat: on out of a place of hospitality, off into one
+    this._outTripResume()                                             // out on a trip, on what strength he has: the steps go on counting here
+    this._knifeUp()                                                // his knife, on the moon (and where there is a garden, a tap cuts)
+    if (!this.hospitality()) this._padTillBrooch()                 // (the house sees to its own)
     prepareBronze(this)                                            // its art, wherever the bronze sword is carried
     GameState.setVisited(this.scene.key)
     GameState.saveSpot(this.scene.key, this.entryData?.tile)      // "ar aghaidh" resumes here
@@ -380,6 +390,8 @@ export default class PerspectiveScene extends BaseLocationScene {
 
 
 if (this.perspectiveGround) this.perspectiveGround.update()
+    this._outTripTick()
+    this._knife?.update()
     if (this.tiltShift) this.tiltShift.update(this.perspectiveGround)
     weather.update(delta)
     wind.update(delta)
@@ -995,7 +1007,7 @@ try {
       radius: 60,
       // this._moonOwner (e.g. a MeleeBout) may claim the moon: a tap and
       // the long press are then its, and the menu waits.
-      onTap: () => { if (this._moonOwner?.tap?.()) return; this._onJoystickTap() },
+      onTap: () => { if (this._moonOwner?.tap?.()) return; if (this._knife?.tap?.()) return; this._onJoystickTap() },      // (his knife: effects/cutting.js)
       onPressStart: () => this._moonOwner?.pressStart?.(),
       onPressEnd: (info) => this._moonOwner?.pressEnd?.(info),
       onSwipeVertical: (dir) => this._moonOwner?.swipeVertical?.(dir),
@@ -1504,7 +1516,7 @@ perTile:        true,
   // how the body stands, how the sword is held, which way they face,
   // whether a figure blocks a tile, and how far to fade the player when
   // a sparring partner is behind them on screen.
-  playerPose()          { return this._melee?.playerPose?.() ?? null }
+  playerPose()          { return this._fall || (this._melee?.playerPose?.() ?? null) }      // (_fall: fainted, going over)
   weaponPose()          { return this._melee?.weaponPose?.() ?? null }
   playerFacing()        { return this._melee?.playerFacing?.() ?? null }
   playerOcclusionCap()  { return this._melee?.playerFade?.() ?? 1 }
@@ -1722,6 +1734,104 @@ perTile:        true,
     } else if (panel._card?._isDoor) {
       panel.clearNotify()
     }
+  }
+
+  // out of his armour, the champion is in his léine (effects/leine.js), in any scene; a scene that wants him in his small-clothes says no
+  playerLeine() { return true }
+
+  // ── his knife (effects/cutting.js): once it is his (GameState note 'got_knife'), it shows on the moon in every scene, and
+  // a tap on the moon swings it (cutting what grows there); a scene may keep it sheathed (knifeCuts() false), or watch where
+  // it goes (knifeSwung({ tiles, dx, dy })). ?knife=1: his, for trying it. ──
+  knifeCuts() { return true }
+  knifeSwung() {}
+  _knifeUp() {
+    if (this._knife?.alive?.()) return                 // (Phaser keeps the scene object between visits: last visit's knife went with it)
+    if (!GameState.hasNote('got_knife') && new URLSearchParams(location.search).get('knife') !== '1') return
+    this._knife = createCutting(this, { cut: !!this.knifeCuts(), onSwing: (s) => this.knifeSwung(s) })
+  }
+  // Before Fergus gives him the brooch (the recovery, from the knife on: rec_knife, and not yet rec_brooch), the way round is
+  // the four buttons round the moon, out of doors as in the house (tighFhearghais.js _showPad).
+  _padTillBrooch() {
+    const j = this.joystick
+    if (!j || !GameState.hasNote('rec_knife') || GameState.hasNote('rec_brooch')) return
+    j.setControls?.('buttons'); delete j.showDirections; j.showDirections?.()
+  }
+  onPGRDrawComplete(ctx) { this._knife?.draw(ctx) }               // (a scene with its own draws the knife's itself)
+
+  // ── out on a trip, on what strength he has (ui/steps/stepMeter.js) ──
+  // A trip begun in a house (Fergus's: the garden, in the recovery) is kept in GameState as 'rec_trip' { budget, left }: out
+  // of doors the boxes go on dimming, step by step, in whatever scene he walks into. Run out and he faints here, and wakes
+  // in bed at home (Fergus carried him: skye_tigh_fhearghais, wake 'faint'). The house itself keeps its own count.
+  _outTripResume() {
+    const T = GameState.getEncounterLayout?.('rec_trip')
+    if (!T || !(T.left > 0) || this.hospitality?.()) return
+    this._outTripLeft = T.left
+    this._outTripMeter = createStepMeter(this, { budget: T.budget, left: T.left, onEmpty: () => this._outTripFaint() })
+    this.events.once('shutdown', () => { this._outTripMeter?.destroy(this._outTripFainting); this._outTripMeter = null })
+  }
+  _outTripTick() {
+    const m = this._outTripMeter
+    if (!m || this._outTripFainting) return
+    m.pause(!!(this._swinging || this.narrativeInProgress || this.worldMenu?.isOpen))
+    m.tick()
+    if (m.left !== this._outTripLeft) { this._outTripLeft = m.left; GameState.setEncounterLayout('rec_trip', { ...GameState.getEncounterLayout('rec_trip'), left: m.left }) }
+  }
+  async _outTripFaint() {
+    if (this._outTripFainting) return
+    this._outTripFainting = true
+    this.narrativeInProgress = true
+    if (this.player?.pathQueue) this.player.pathQueue.length = 0
+    const still = () => new Promise(res => { const t = () => (!this.player?.isMoving || this._dead) ? res() : this.time.delayedCall(30, t); t() })
+    await still(); if (this._dead) return
+    this.joystick?.reset?.()
+    const L = GameState.getEncounterLayout('tigh_strength') || {}
+    GameState.setEncounterLayout('tigh_strength', { ...L, faints: (L.faints || 0) + 1 })      // (his strength: every faint adds to the next trip)
+    GameState.setEncounterLayout('rec_trip', { ...GameState.getEncounterLayout('rec_trip'), left: 0 })
+    // over like a felled tree (as in the house: tighFhearghais.js _faint)
+    const side = Math.random() < 0.5 ? -1 : 1, q = this._fall = { dx: 0, dy: 0, rot: 0, sx: 1, sy: 1 }
+    const tw = (props, ms, ease) => new Promise(res => this.tweens.add({ targets: q, ...props, duration: ms, ease, onComplete: res }))
+    await tw({ sy: 0.9, rot: -side * 0.06 }, 260, 'Sine.easeOut')
+    await tw({ sy: 0.96, rot: side * 0.14 }, 320, 'Sine.easeInOut')
+    await tw({ sy: 1, rot: side * 1.5, dy: 0.04 }, 520, 'Cubic.easeIn')
+    if (this._dead) return
+    { const p = this.player, ts = this.tileSize, fb = figureBox(this, Math.floor(p.logicalX / ts), Math.floor(p.logicalY / ts))
+      if (fb) impactRing(this, { ...fb, x: fb.x + side * fb.h * 0.5 }, 1, 520) }
+    const c = this._audio?.()
+    if (c && this._noise) try { const t = c.currentTime, n = this._noise(c, 260), lp = c.createBiquadFilter(), g = c.createGain()
+      lp.type = 'lowpass'; lp.frequency.value = 220; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.35, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.25)
+      n.connect(lp); lp.connect(g); g.connect(c.destination); n.start(t) } catch (_) {}
+    await tw({ rot: side * 1.42 }, 100, 'Sine.easeOut'); await tw({ rot: side * 1.5 }, 130, 'Sine.easeIn')
+    const box = document.getElementById('gameContainer') || this.game.canvas
+    box.style.transition = 'filter 1400ms ease-in'; box.style.filter = 'blur(7px) grayscale(0.8)'
+    const dark = document.createElement('div')
+    dark.id = 'tigh-dark'                                       // (the house takes it down as his eyes open)
+    dark.style.cssText = 'position:fixed;inset:0;background:#000;z-index:1000001;pointer-events:none;opacity:0;transition:opacity 1300ms ease-in'
+    document.body.appendChild(dark)
+    requestAnimationFrame(() => { dark.style.opacity = '1' })
+    await new Promise(res => this.time.delayedCall(1600, res)); if (this._dead) return
+    this._fall = null
+    this.scene.start('skye_tigh_fhearghais', { champion: this.registry.get('selectedChampion') || window.selectedChampion, wake: 'faint' })
+  }
+
+  // A place of hospitality (a house, a hall): his brat comes off at the door, and goes back on when he leaves (effects/brat.js).
+  // Out of doors and underground it stays on.
+  hospitality() { return false }
+  // as the scene begins (after the pack is back): the flourish, if he has crossed a threshold. A scene may do it its own way.
+  _bratEnter() {
+    const f = brat.enterScene(this), side = () => (Math.random() < 0.5 ? -1 : 1)
+    if (f === 'on') this.time.delayedCall(1000, () => { if (!this._dead && this.player) brat.putOn(side()) })
+    else if (f === 'off') this.time.delayedCall(900, () => { if (!this._dead && this.player) brat.putOff(side()) })
+  }
+  // Fergus's old cloak, his to keep: once (if he takes it off and leaves it in the pack, or on the ground, it is not given again)
+  _giveBrat() {
+    const inv = this.player?.inventory
+    if (!inv || GameState.hasNote('got_brat')) return false
+    const item = createItem('brat')
+    if (!item) return false
+    GameState.addNote('got_brat')
+    if (inv.getEquippedItem('cloak') || !inv.equipFrom(item, 'cloak')) inv.addItem(item)
+    saveInventory(inv)
+    return true
   }
 
   _triggerDoor(door) {

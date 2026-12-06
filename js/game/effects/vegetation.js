@@ -151,19 +151,73 @@ export const HEDGE_SPECIES = {
   dris: {               // bramble -- tangled, dark, red-purple canes and fruit
     name: 'Bramble', irish: 'Dris',
     form: 'mound', h: 0.42, stiffness: 1.6, amplitude: 0.5, lag: 0.02,
-    wet: 0.40, tol: 1.0, weight: 1.0,
+    wet: 0.40, tol: 1.0, weight: 1.0, thicket: true,
     palette: ['#2A1422', '#6B3346', '#3E5D2C', '#233A1C'],
   },
   aiteanntor: {         // gorse as low scrub -- same plant as aiteann, hedge-shaped
     name: 'Gorse', irish: 'Aiteann',
     form: 'mound', h: 0.56, stiffness: 1.8, amplitude: 0.4, lag: 0.0,
-    wet: 0.40, tol: 1.0, weight: 0.8,
+    wet: 0.40, tol: 1.0, weight: 0.8, thicket: true,
     palette: ['#F5C21B', '#E0A800', '#3A5530', '#22361D'],
   },
 }
 
+/* BACK_SPECIES -- Fergus's back garden (skye/gairdinCul.js): its thickets, the herbs by the house, what grows in the yew's
+   shade, and the yew's own low boughs. Opt-in like the rest. thicket: a hedge, which the knife cuts only where a scene clears
+   them (effects/cutting.js). The Irish names are drafts. */
+export const BACK_SPECIES = {
+  driseog: {            // bramble grown into a wall: head high, white flowers, blackberries
+    name: 'Bramble', irish: 'Dris',
+    form: 'mound', h: 0.84, stiffness: 1.5, amplitude: 0.5, lag: 0.02,
+    wet: 0.5, tol: 1.0, weight: 1.0, thicket: true,
+    palette: ['#EDE4EC', '#2A1424', '#3E5D2C', '#233A1C'],
+  },
+  raithneach: {         // bracken: arching fronds, some already gone russet
+    name: 'Bracken', irish: 'Raithneach',
+    form: 'frond', h: 1.08, stiffness: 0.8, amplitude: 1.4, lag: 0.22,
+    wet: 0.5, tol: 1.0, weight: 1.0, thicket: true,
+    palette: ['#A0702C', '#7E9A3C', '#55782F', '#34522A'],
+  },
+  iur: {                // the yew's low boughs, under the tree: dark needles and the red arils
+    name: 'Yew', irish: 'Iúr',
+    form: 'mound', h: 0.42, stiffness: 2.0, amplitude: 0.3, lag: 0.0,
+    wet: 0.5, tol: 1.0, weight: 1.0,
+    palette: ['#D0222C', '#2E5230', '#1F3A22', '#12261A'],          // (the arils: the rare fleck; the vase paints its own)
+  },
+  neantog: {            // nettle: stiff, all green, the herb bed's first coloniser
+    name: 'Nettle', irish: 'Neantóg',
+    form: 'spike', h: 0.64, stiffness: 1.1, amplitude: 1.0, lag: 0.06,
+    wet: 0.5, tol: 1.0, weight: 1.0,
+    palette: ['#7FA050', '#5F8A3A', '#3F6A2C', '#26441C'],
+  },
+  miontas: {            // mint: low, square-stemmed, lilac at the tips
+    name: 'Mint', irish: 'Miontas',
+    form: 'spike', h: 0.40, stem: 0.6, stiffness: 1.2, amplitude: 1.0, lag: 0.06,
+    wet: 0.5, tol: 1.0, weight: 0.9,
+    palette: ['#C0A6DC', '#8E72B0', '#4F7A3E', '#2F4A26'],
+  },
+  samhadh: {            // sorrel: a rusty spire of seed over the leaves
+    name: 'Sorrel', irish: 'Samhadh',
+    form: 'spike', h: 0.56, stiffness: 1.0, amplitude: 1.2, lag: 0.08,
+    wet: 0.5, tol: 1.0, weight: 0.8,
+    palette: ['#B4502E', '#86341E', '#4A6A34', '#2C4420'],
+  },
+  creamh: {             // wild garlic: white stars in the shade
+    name: 'Wild garlic', irish: 'Creamh',
+    form: 'umbel', h: 0.34, stem: 0.4, stiffness: 1.0, amplitude: 1.0, lag: 0.1,
+    wet: 0.5, tol: 1.0, weight: 1.0,
+    palette: ['#F6F6EC', '#DEDCCB', '#3F6A34', '#26401C'],
+  },
+  seamsog: {            // wood sorrel: tiny, pale, on the darkest ground
+    name: 'Wood sorrel', irish: 'Seamsóg',
+    form: 'tuft', h: 0.18, stiffness: 1.3, amplitude: 0.6, lag: 0.04,
+    wet: 0.5, tol: 1.0, weight: 0.9,
+    palette: ['#F4E8F0', '#D8B8CC', '#5A8A3E', '#38602A'],
+  },
+}
+
 // Every species this module can draw. The DEFAULT key list stays SPECIES only.
-const ALL_SPECIES = { ...SPECIES, ...MEADOW_SPECIES, ...HEDGE_SPECIES }
+const ALL_SPECIES = { ...SPECIES, ...MEADOW_SPECIES, ...HEDGE_SPECIES, ...BACK_SPECIES }
 
 /* ── deterministic hashing ─────────────────────────────────────────────── */
 
@@ -285,8 +339,44 @@ function bakeMound(sp, variant, phase, swayScale = 1) {
   return cv
 }
 
+// Bracken: a few fronds from one root, each rising and arching out and over, its pinnae in pairs along it, shorter towards
+// the tip; now and then one already russet. Palette: [russet, light leaf, leaf, stalk].
+function bakeFrond(sp, variant, phase, swayScale = 1) {
+  const H = Math.max(8, Math.round(REF_H * sp.h)), W0 = Math.round(H * 1.5)
+  const pad = Math.ceil(sp.amplitude * swayScale) + 4, W = W0 + pad * 2
+  const cv = document.createElement('canvas')
+  cv.width = W; cv.height = H + 1
+  const ctx = cv.getContext('2d')
+  const [cDead, cLight, cLeaf, cStalk] = sp.palette
+  const phaseT = (phase / PHASES) * Math.PI * 2
+  const r = (a, b) => hash2(variant * 131 + a, b, 23)
+  const n = 6 + Math.floor(r(1, 1) * 3)
+  for (let f = 0; f < n; f++) {
+    const side = f % 2 ? 1 : -1, spread = (0.2 + 0.8 * r(f, 2)) * side
+    const top = H * (0.62 + 0.38 * r(f, 3)), dead = r(f, 4) < 0.2
+    const steps = Math.round(top * 1.4)
+    for (let s = 0; s <= steps; s++) {
+      const u = s / steps, droop = u > 0.72 ? (u - 0.72) / 0.28 : 0
+      const yy = u * top - droop * droop * top * 0.22
+      const x = spread * (W0 / 2) * Math.pow(u, 1.5)
+      const dx = swayOffset(phaseT, Math.max(0, Math.round(yy)), H, sp, swayScale)
+      const X = Math.round(W / 2 + x + dx), Y = Math.round(H - 1 - yy)
+      ctx.fillStyle = dead ? cDead : cStalk; ctx.fillRect(X, Y, 1, 1)
+      if (u > 0.22 && s % 2 === 0) {
+        const len = Math.max(1, Math.round((1 - u) * 5 + 1))
+        for (let k = 1; k <= len; k++) {
+          ctx.fillStyle = dead ? (r(s + k, f) < 0.5 ? cDead : '#7A5222') : (r(s + k, f + 7) < 0.35 ? cLight : cLeaf)
+          ctx.fillRect(X - k, Y + (k >> 1), 1, 1); ctx.fillRect(X + k, Y + (k >> 1), 1, 1)
+        }
+      }
+    }
+  }
+  return cv
+}
+
 function bakeSprite(sp, variant, phase, swayScale = 1) {
   if (sp.form === 'mound') return bakeMound(sp, variant, phase, swayScale)
+  if (sp.form === 'frond') return bakeFrond(sp, variant, phase, swayScale)
   // [flowerStems] Head rows as for the full plant; stem rows scaled by sp.stem.
   // Drawn scale is per ref px (not per sprite height), so fewer rows = a lower plant
   // with the head unchanged on screen.
@@ -393,6 +483,11 @@ export const VEGETATION_DEFAULTS = {
   // close to the camera.  [allowAt]
   allowAt: null,
 
+  // Optional: (col, row) => [species indices] | null. Which species a tile may grow, chosen among by their weights (null:
+  // any, as before; []: nothing). A tile of hedge then grows only hedge, however rare hedge is in the mix (skye/gairdinCul.js).
+  // Indices are into the `species` list (vegetation.keyIndex(key)).  [speciesAt]
+  speciesAt: null,
+
   seed: 7,
 }
 
@@ -421,6 +516,27 @@ export class Vegetation {
     let acc = 0
     for (const k of this._keys) { acc += ALL_SPECIES[k].weight; this._cum.push(acc) }
     this._total = acc
+    this._w = this._keys.map(k => ALL_SPECIES[k].weight)
+  }
+
+  keyIndex(key) { return this._keys.indexOf(key) }
+
+  // Which species this pass at this tile grows: the original weighted pick, or among speciesAt's (-1: none)
+  _pick(col, row, ks) {
+    const c = this.cfg, u = hash2(col, row, c.seed + 2 + ks)
+    const only = c.speciesAt ? c.speciesAt(col, row) : null
+    if (!only) {
+      const pick = u * this._total
+      let si = 0
+      while (si < this._cum.length - 1 && pick > this._cum[si]) si++
+      return si
+    }
+    if (!only.length) return -1
+    let tot = 0
+    for (const i of only) tot += this._w[i]
+    let p = u * tot
+    for (const i of only) { p -= this._w[i]; if (p <= 0) return i }
+    return only[only.length - 1]
   }
 
   /** Terrain-height proxy for wetness: low ground relative to its neighbours. */
@@ -465,6 +581,7 @@ export class Vegetation {
     const prevAlpha = ctx.globalAlpha
 
     for (let col = c0; col <= c1; col++) {
+     if (c.cut && c.cut(col, tileRow)) continue        // cut down (effects/cutting.js): nothing stands here now
      // Each pass is an independent chance for this tile. Pass 0 uses the seed offsets
      // exactly as they were before perTile existed, so a perTile:1 map is unchanged.
      for (let k = 0; k < c.perTile; k++) {
@@ -480,9 +597,8 @@ export class Vegetation {
       const wet = this._wetness(pgr, col, tileRow)
 
       // Pick a species whose habitat matches this ground.
-      const pick = hash2(col, tileRow, c.seed + 2 + ks) * this._total
-      let si = 0
-      while (si < this._cum.length - 1 && pick > this._cum[si]) si++
+      const si = this._pick(col, tileRow, ks)
+      if (si < 0) continue
       const key = this._keys[si]
       const sp = ALL_SPECIES[key]
       if (Math.abs(wet - sp.wet) > sp.tol) continue
@@ -538,9 +654,48 @@ export class Vegetation {
     ctx.globalAlpha = prevAlpha
   }
 
+  /**
+   * What grows on a tile: [{ key, si }] for each plant renderRow would draw there (cut or not). The same choices as
+   * renderRow, made without drawing (effects/cutting.js: what falls when it is cut down, and what flies up).
+   */
+  plantsAt(col, row) {
+    const c = this.cfg, pgr = this.pgr || this.scene?.perspectiveGround, out = []
+    if (!pgr) return out
+    for (let k = 0; k < c.perTile; k++) {
+      const ks = k * 977
+      const clump = hash2(Math.floor(col / c.clumpScale), Math.floor(row / c.clumpScale), c.seed + ks)
+      const localDensity = c.density * (clump < c.clumpBias ? 0.25 : 1.6)
+      if (hash2(col, row, c.seed + 1 + ks) > localDensity) continue
+      if (c.isWater && c.isWater(col, row)) continue
+      const wet = this._wetness(pgr, col, row)
+      const si = this._pick(col, row, ks)
+      if (si < 0) continue
+      const key = this._keys[si], sp = ALL_SPECIES[key]
+      if (Math.abs(wet - sp.wet) > sp.tol) continue
+      if (c.allowAt && !c.allowAt(key, col, row)) continue
+      if (c.heightFade) {
+        const gh = pgr._vertexH?.(col, row) ?? 0
+        const lowland = Math.max(0, Math.min(1, 1 - gh / c.heightFade))
+        if (hash2(col, row, c.seed + 8 + ks) > lowland) continue
+      }
+      out.push({ key, si })
+    }
+    return out
+  }
+  species(key) { return ALL_SPECIES[key] || null }
+
   configure(opts = {}) { Object.assign(this.cfg, opts); return this }
   setEnabled(on) { this.cfg.enabled = !!on; return this }
   destroy() { this.sprites = null }
+}
+
+// A flower's picture for the pack (ui/inventory/itemArt.js): the plant as the garden draws it, still.
+const _icons = new Map()
+export function flowerIcon(key) {
+  const sp = ALL_SPECIES[key]
+  if (!sp) return null
+  if (!_icons.has(key)) _icons.set(key, bakeSprite(sp, 0, 0, 0))
+  return _icons.get(key)
 }
 
 export default Vegetation

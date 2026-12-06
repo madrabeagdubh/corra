@@ -6,9 +6,9 @@
 export const skyeTighContent = {
   objects: [
     { id: 'fire',     type: 'examine', x: 4, y: 4, text: { ga: 'Tine', en: 'The fire' } },
+    { id: 'claymore', type: 'examine', x: 5, y: 4, text: { ga: 'Claíomh mór, agus deannach air.', en: 'A great sword, gathering dust.' } },
     { id: 'window',   type: 'examine', x: 6, y: 3, text: { ga: 'Fuinneog', en: 'The window' } },
     { id: 'bed',      type: 'examine', x: 2, y: 5, text: { ga: 'Do leaba', en: 'Your bed' } },
-    { id: 'ficheall', type: 'examine', x: 6, y: 6, text: { ga: 'Ficheall', en: 'A board game' } },     // looked at, it opens the game (ui/ficheall)
   ],
   npcs: [],
   // Fergus, the one figure in the room (the script moves him; his words are in tighFhearghais.js)

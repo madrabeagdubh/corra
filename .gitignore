@@ -41,5 +41,9 @@ Thumbs.db
 *.patch
 
 
+#ignore .bak
+*.bak*
+
+
 public/river_preview.svg
 public/assets/oryx/*.png

@@ -11,6 +11,7 @@ import { GameSettings }     from './game/settings/gameSettings.js';
 import { GameState }        from './game/systems/gameState.js';
 import { createMoonWidget } from './game/ui/moonWidget.js';
 import { SKY } from './game/systems/nightPalette.js';
+import { skyStarLayout, skyStarAngle, drawSkyStars } from './game/effects/skyStars.js';   // [oneSky]
 import { hopMsForTuneKey, danceTransform, musicClockFor } from './game/effects/championDance.js';
 import { getTuneKeyForChampion } from './game/systems/music/championTuneMapping.js';
 
@@ -67,7 +68,60 @@ async function _getMusicPlayer() {
 // ---------------------------------------------
 // NIGHT SKY — still stars that twinkle slowly
 // ---------------------------------------------
-function createNightSky() {
+// [oneSky] The night's own stars (skyStars.js), as the constellations left them: sky { rot, cx, cy, degs } is where that
+// scene's sky stood when it ended (none: as it stands at rest). Still, as it was then; a few of the brighter stars breathe.
+// ?onesky=0: the old scatter of its own.
+function createNightSky(sky = null) {
+    if (/[?&]onesky=0\b/.test(location.search)) return createOwnNightSky();
+    const canvas = document.createElement('canvas');
+    canvas.id = 'tutorialNightSky';
+    canvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:100000;pointer-events:none;';
+    document.body.appendChild(canvas);
+    const ctx = canvas.getContext('2d');
+    const still = document.createElement('canvas'), sctx = still.getContext('2d');
+    let w = 0, h = 0, dpr = 1, layout = null, breathers = [];
+    function resize() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        w = window.innerWidth; h = window.innerHeight;
+        canvas.width = still.width = Math.round(w * dpr); canvas.height = still.height = Math.round(h * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const LW = sky?.W || w, LH = sky?.H || h;
+        if (!layout || layout.W !== LW || layout.H !== LH) layout = skyStarLayout(LW, LH);
+        sctx.setTransform(dpr, 0, 0, dpr, 0, 0); sctx.clearRect(0, 0, w, h);
+        const opt = { rot: sky?.rot || 0, cx: sky?.cx ?? LW / 2, cy: sky?.cy ?? LH / 2, sx: w / LW, sy: h / LH, alpha: 0.8 };   // (a shade less: the scene's lighter night softened them)
+        drawSkyStars(sctx, layout, sky?.degs || [0, 0, 0], opt);
+        // the breathers: some of the brightest, where they are drawn
+        const fg = layout.layers[layout.layers.length - 1], c = Math.cos(opt.rot * Math.PI / 180), sn = Math.sin(opt.rot * Math.PI / 180), deg = sky?.degs?.[layout.layers.length - 1] || 0;
+        breathers = fg.stars.filter((_, i) => i % 5 === 0).map((st, i) => {
+            const a = skyStarAngle(layout, st, deg); let x = layout.hx + Math.cos(a) * st.r, y = layout.hy + Math.sin(a) * st.r;
+            const dx = x - opt.cx, dy = y - opt.cy; x = opt.cx + dx * c - dy * sn; y = opt.cy + dx * sn + dy * c;
+            return { x: x * opt.sx, y: y * opt.sy, a: st.alpha, sp: 0.0006 + 0.0012 * ((i * 0.618) % 1), ph: i * 2.4 };
+        });
+    }
+    resize();
+    window.addEventListener('resize', resize);
+    let rafId = null;
+    function loop(now) {
+        ctx.clearRect(0, 0, w, h);
+        ctx.drawImage(still, 0, 0, w, h);
+        ctx.globalCompositeOperation = 'lighter';
+        for (const b of breathers) {
+            const k = Math.max(0, Math.sin(now * b.sp + b.ph)); if (k < 0.05) continue;
+            ctx.fillStyle = `rgba(${SKY.starRGB},${(b.a * 0.3 * k).toFixed(3)})`; ctx.fillRect(b.x - 0.5, b.y - 0.5, 2, 2);
+        }
+        ctx.globalCompositeOperation = 'source-over';
+        rafId = requestAnimationFrame(loop);
+    }
+    rafId = requestAnimationFrame(loop);
+    return function stop() {
+        if (rafId) cancelAnimationFrame(rafId);
+        rafId = null;
+        window.removeEventListener('resize', resize);
+        canvas.remove();
+    };
+}
+
+function createOwnNightSky() {
     const canvas = document.createElement('canvas');
     canvas.id = 'tutorialNightSky';
     canvas.style.cssText = `
@@ -120,6 +174,80 @@ function createNightSky() {
 }
 
 // ---------------------------------------------
+// [heldSign] THE HERO'S SIGN — the champion's own constellation, in the sky over them
+// ---------------------------------------------
+// Drawn as the constellation scene draws a finished figure (its PAL_CALM lines, its lit stars). held: the sign as that
+// scene left it on the screen ({ pts in CSS px, edges }): it starts there and settles into place over the name. With
+// none (back from the sky, or the old card select), it is the champion's sign from the star sky, fading in in place.
+// target() gives the box it settles into (CSS px).
+const SIGN_FONT = 'Urchlo, Aonchlo, Georgia, serif';     // (starSky.js NAME_FONT: the champions' names in the sky)
+function createHeroSign({ champion, held, target, holdMs, moveMs }) {
+    const canvas = document.createElement('canvas');
+    canvas.id = 'tutorialHeroSign';
+    canvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:100000;pointer-events:none;';
+    document.body.appendChild(canvas);
+    const ctx = canvas.getContext('2d');
+    let w = 0, h = 0;
+    function resize() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        w = window.innerWidth; h = window.innerHeight;
+        canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    resize();
+    window.addEventListener('resize', resize);
+
+    // the sign's own shape, y down, centred; from the held points if there are any
+    let shape = null;
+    if (held?.pts?.length >= 2) shape = { pts: held.pts, edges: held.edges };
+    else import('./starSky.js').then(m => { const sg = m.championSign(champion); shape = { pts: sg.pts.map(([x, y]) => [x, -y]), edges: sg.edges }; })
+        .catch(e => console.error('[TutorialOrAdventure] sign:', e));
+    const fitted = () => {
+        const P = shape.pts, xs = P.map(p => p[0]), ys = P.map(p => p[1]);
+        const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+        const b = target(), k = Math.min(b.w / ((x1 - x0) || 1e-6), b.h / ((y1 - y0) || 1e-6));
+        const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+        return P.map(([x, y]) => [b.x + (x - cx) * k, b.y + (y - cy) * k]);
+    };
+
+    const t0 = performance.now();
+    const ease = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
+    let rafId = null;
+    function loop(now) {
+        ctx.clearRect(0, 0, w, h);
+        if (shape) {
+            const t = now - t0, to = fitted();
+            const u = held ? ease((t - holdMs) / moveMs) : 1;
+            const P = held ? shape.pts.map((p, i) => [p[0] + (to[i][0] - p[0]) * u, p[1] + (to[i][1] - p[1]) * u]) : to;
+            ctx.globalAlpha = held ? 1 : Math.min(1, t / 900);
+            ctx.lineCap = 'round';
+            for (const [wd, col] of [[7.5, 'rgba(153,204,255,0.166)'], [2.5, 'rgba(221,238,255,0.92)']]) {
+                ctx.lineWidth = wd; ctx.strokeStyle = col; ctx.beginPath();
+                for (const [a, b] of shape.edges) { if (!P[a] || !P[b]) continue; ctx.moveTo(P[a][0], P[a][1]); ctx.lineTo(P[b][0], P[b][1]); }
+                ctx.stroke();
+            }
+            // the stars: lit as the scene leaves them, and once settled a slow breath, each in its own time
+            const br = held ? ease((t - holdMs - moveMs) / 1500) : 1;
+            P.forEach(([x, y], i) => {
+                const f = br * (0.5 + 0.5 * Math.sin(now * 0.0011 + i * 2.1));
+                ctx.fillStyle = `rgba(187,221,255,${0.12 * f})`; ctx.beginPath(); ctx.arc(x, y, 6 + 3 * f, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = `rgba(207,224,244,${0.55 + 0.3 * f})`; ctx.beginPath(); ctx.arc(x, y, 2 + 0.4 * f, 0, Math.PI * 2); ctx.fill();
+            });
+            ctx.globalAlpha = 1;
+        }
+        rafId = requestAnimationFrame(loop);
+    }
+    rafId = requestAnimationFrame(loop);
+
+    return function stop() {
+        if (rafId) cancelAnimationFrame(rafId);
+        rafId = null;
+        window.removeEventListener('resize', resize);
+        canvas.remove();
+    };
+}
+
+// ---------------------------------------------
 // THE DANCE — one hop per beat of the champion's own tune
 // ---------------------------------------------
 function createDance(el, champion, musicPlayerPromise) {
@@ -144,7 +272,7 @@ function createDance(el, champion, musicPlayerPromise) {
 // ---------------------------------------------
 // MAIN ENTRY POINT
 // ---------------------------------------------
-export function initTutorialOrAdventure(champion, sliderValue = 0.15, amerginLine = null) {
+export function initTutorialOrAdventure(champion, sliderValue = 0.15, amerginLine = null, { held = null } = {}) {
     if (_state.initialized) return;
     _state.initialized = true;
     // the saved heroes' strip belongs to the front only: never at the road
@@ -185,7 +313,17 @@ export function initTutorialOrAdventure(champion, sliderValue = 0.15, amerginLin
     `;
     document.body.appendChild(blackBg);
 
-    let stopNightSky = createNightSky();
+    let stopNightSky = createNightSky(held?.sky || null);   // [oneSky] the constellations' own stars, as they left them
+
+    // [heldSign] The stages. Held: the night comes up over the constellation scene round the sign (SKY_IN), the sign
+    // settles over where its name will be (HOLD, MOVE), the name comes, then the rest. Else all comes up together.
+    const SKY_IN = 1600, HOLD = 1700, MOVE = 1500;
+    const NAME_AT = held ? HOLD + MOVE : 500, REST_AT = held ? HOLD + MOVE + 900 : 0;
+    if (held) {
+        const nightSkyEl = document.getElementById('tutorialNightSky');
+        for (const el of [blackBg, nightSkyEl]) { if (!el) continue; el.style.opacity = '0'; el.style.transition = `opacity ${SKY_IN}ms ease`; }
+        requestAnimationFrame(() => requestAnimationFrame(() => { blackBg.style.opacity = '1'; if (nightSkyEl) nightSkyEl.style.opacity = '1'; }));
+    }
 
     const uiContainer = document.createElement('div');
     uiContainer.id = 'championIntro';
@@ -197,11 +335,34 @@ export function initTutorialOrAdventure(champion, sliderValue = 0.15, amerginLin
         opacity:0;transition:opacity 0.9s ease;
     `;
 
+    // [heldSign] the top of the screen is the hero's sign's, with their name under it
+    const signSpace = document.createElement('div');
+    signSpace.style.cssText = `
+        width:100%;height:27vh;flex-shrink:0;
+        display:flex;align-items:flex-end;justify-content:center;
+        box-sizing:border-box;padding-bottom:0.2rem;
+    `;
+    const nameEl = document.createElement('div');
+    nameEl.textContent = champion.nameGa || '';
+    nameEl.style.cssText = `
+        font-family:${SIGN_FONT};font-size:2rem;line-height:1.2;letter-spacing:0.06em;
+        color:#f2d58c;text-shadow:0 0 6px #e9c46a, 0 0 2px rgba(4,6,18,0.6);
+        opacity:0;transition:opacity 1.1s ease;
+    `;
+    signSpace.appendChild(nameEl);
+    const signBox = () => {                       // (the box the sign settles in: over the name, within the space)
+        const r = signSpace.getBoundingClientRect(), n = nameEl.getBoundingClientRect();
+        const top = r.top + Math.max(16, r.height * 0.08), bottom = (n.height ? n.top : r.bottom) - 22;
+        const hh = Math.max(20, bottom - top), ww = Math.min(r.width * 0.62, Math.min(window.innerWidth, window.innerHeight) * 0.55);
+        return { x: r.left + r.width / 2, y: top + hh / 2, w: ww, h: hh };
+    };
+    let stopHeroSign = createHeroSign({ champion, held, target: signBox, holdMs: HOLD, moveMs: MOVE });
+
     const textContainer = document.createElement('div');
     textContainer.style.cssText = `
         text-align:center;max-width:800px;width:100%;
         padding:0 1.5rem 0.5rem 1.5rem;
-        margin-top:7rem;
+        margin-top:1.2rem;
         flex-shrink:0;box-sizing:border-box;
     `;
 
@@ -373,6 +534,7 @@ export function initTutorialOrAdventure(champion, sliderValue = 0.15, amerginLin
         await new Promise(r => setTimeout(r, 2500));
 
         if (stopNightSky) { stopNightSky(); stopNightSky = null; }
+        if (stopHeroSign) { stopHeroSign(); stopHeroSign = null; }
         blackOverlay.remove();
         blackBg.remove();
         uiContainer.remove();
@@ -473,9 +635,19 @@ export function initTutorialOrAdventure(champion, sliderValue = 0.15, amerginLin
 
     _applyOpacity(GameSettings.englishOpacity);
 
-    uiContainer.append(textContainer, championHolder, bottomSection);
+    uiContainer.append(signSpace, textContainer, championHolder, bottomSection);
     document.body.appendChild(uiContainer);
+    // [heldSign] the name when the sign has settled, then the question, the champion and the roads
+    const rest = [textContainer, championHolder];
+    if (REST_AT > 0) for (const el of rest) { el.style.opacity = '0'; el.style.transition = 'opacity 0.9s ease'; }
+    bottomSection.style.opacity = '0'; bottomSection.style.pointerEvents = 'none';
     requestAnimationFrame(() => { uiContainer.style.opacity = '1'; });
+    setTimeout(() => { nameEl.style.opacity = '1'; }, NAME_AT);
+    setTimeout(() => {
+        if (_leaving) return;
+        for (const el of rest) el.style.opacity = '1';
+        if (isReturning()) { bottomSection.style.opacity = '1'; bottomSection.style.pointerEvents = ''; }   // (a first-timer has no roads: below)
+    }, REST_AT);
 
     // a first-time player has no road to choose: after a beat with the champion and the question, they step forward and answer, and the crossing begins
     if (!isReturning()) {
@@ -488,6 +660,7 @@ export function initTutorialOrAdventure(champion, sliderValue = 0.15, amerginLin
         _state.initialized = false;
         dance.stop();
         if (stopNightSky) { stopNightSky(); stopNightSky = null; }
+        if (stopHeroSign) { stopHeroSign(); stopHeroSign = null; }
         blackBg.remove();
         uiContainer.remove();
     }

@@ -376,6 +376,7 @@ export default class Player {
     const n = Math.hypot(dx, dy);
     this._blockedKey = this._rawKey;
     this._bump = { t: 0, dx: dx / n, dy: dy / n, x: this.startX, y: this.startY };
+    this._faceTo = [Math.sign(dx), Math.sign(dy)];      // (he turns to it: pgrPlayerBoat.js)
   }
 
   startNewStep(joystick) {

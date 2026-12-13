@@ -34,6 +34,7 @@ import { GameSettings } from '../../settings/gameSettings.js'
 import { FONTS } from '../../systems/gameTypography.js'
 import { SoundBoard } from '../../systems/soundBoard.js'
 import { createBreath } from './breath.js'
+import { createMoth } from './moth.js'
 
 const SAVE_KEY = 'vase_table'
 const LW = 112                                          // the painting is this many pixels across
@@ -914,6 +915,21 @@ export function openVase({ scene = null, onClose = null, parent = document.body,
     gut.bp.frequency.setTargetAtTime(700 + 900 * near + 500 * Math.random(), now, 0.04)
   }
   function gutStop() { try { gut?.gW?.gain?.setTargetAtTime(0, gut.c.currentTime, 0.02); gut?.gC?.gain?.setTargetAtTime(0, gut.c.currentTime, 0.02); setTimeout(() => { try { gut?.src?.stop() } catch (_) {} gut = null }, 200) } catch (_) {} }
+  // ── the moth (moth.js): round the flame, and its shadow huge on the wall ──────────────────────────────────────
+  // It brushes the flame now and then (a little gutter, never enough to put it out), and ticks against the wall or the table.
+  const moth = createMoth({ WD, VH,
+    brush: (k) => { if (cand.state === 'lit') cand.gust = Math.max(cand.gust, 0.1 * k) },
+    tick: () => { try {
+      const c = SoundBoard.ctx?.(scene); if (!c) return
+      const n = Math.round(c.sampleRate * 0.012), b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0)
+      for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3)
+      const src = c.createBufferSource(); src.buffer = b
+      const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 3200 + Math.random() * 1500; bp.Q.value = 2
+      const gn = c.createGain(); gn.gain.value = 0.035
+      src.connect(bp); bp.connect(gn); gn.connect(c.destination); src.start()
+    } catch (_) {} } })
+  const mothLight = () => ({ x: KX0 + flick * 0.5, y: -VH + FLAME, z: KZ0 })          // the flame, in the table's frame (it does not turn)
+
   let last = performance.now(), closed = false, raf = 0
   function frame(t) {
     if (closed) return
@@ -939,12 +955,14 @@ export function openVase({ scene = null, onClose = null, parent = document.body,
       const q = proj(f.dx, f.dy, f.Z); f.hx = q.x; f.hy = q.y; f.hs = q.s; f.zr = q.zr
     }
     updateCandle(dt, t)
+    moth?.update(dt, t, mothLight(), flameK)
     if (drag?.kind === 'candle' && !drag.hold && t - drag.t0 > 250 && !drag.moved && cand.state === 'lit') drag.hold = true      // held by the flame: that is blowing, too
     const fp = proj(KX, -VH + FLAME, KZ), flame = { x: fp.x, y: fp.y }, cb = proj(KX, -VH, KZ)
     candleBox = { x0: cb.x - 16, x1: cb.x + 16, y0: flame.y - 14, y1: cb.y + 5, fx: flame.x, fy: flame.y }
 
     paintBackdrop()
     paintShadows()
+    moth?.paintShadow(g, projT, mothLight(), flameK)
     g.globalCompositeOperation = 'multiply'                                          // the room is dark but for the candle
     const am = g.createRadialGradient(flame.x, flame.y, 2, flame.x, flame.y, 170)
     const mx = (a, b) => R(a + (b - a) * Math.min(1, flameK))                            // the room dims as the flame does
@@ -956,6 +974,7 @@ export function openVase({ scene = null, onClose = null, parent = document.body,
     if (candleFirst) paintCandle(cb, flame)
     if (crystal) { glassBack(); drawList(inside); glassFront() } else { paintJug(); paintMouth(false) }
     if (!candleFirst) list.push({ z: cb.zr, candle: true })
+    moth?.addTo(list, projT, mothLight(), flameK)
     drawList(list, cb, flame)
     if (crystal) glassRim(true, halfW(0) + 0.3); else paintMouth(true)
     drawSmoke(t)

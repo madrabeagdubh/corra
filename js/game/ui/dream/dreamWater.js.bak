@@ -4,8 +4,10 @@
 // The dream after the second stew: openDreamWater({ scene, onDone }). The drowning, remembered as something almost peaceful, and sleep.
 // It opens just under the surface: its underside bright and rippling above, the hull of a boat on it, seen from below, so strange from that
 // angle that it is not recognisable (the view of the drowning champion). Then the strength goes: it slips up and away, the water darkens,
-// the dark closes in from the edges, and he sinks into it; a gasp, and black. It ends on black so that the scene's own waking (the slit of
-// the eyes opening, _openEyes) can follow, the next morning. About thirteen seconds. The X skips it.
+// the dark closes in from the edges, and he sinks into it; a gasp, and black (about thirteen seconds), so that the scene's own waking (the
+// slit of the eyes opening, _openEyes) can follow, the next morning. Or, given onWake: no black. As he sinks, onWake() is called (the
+// scene makes its morning underneath, and says when it is ready); then, at the gasp, the eyes open on it: a flutter or two and then
+// wide, the room showing through the opening while the water goes on round it, and fading.
 //
 // It is painted at 112 pixels across and scaled up, like the vase and the stew. All the sounds are made here.
 // Dev: ?scene=skye_tigh_fhearghais&script=0&dream=1
@@ -35,7 +37,7 @@ function ctxOf(scene) {
 }
 function noiseBuf(c, dur) { const b = c.createBuffer(1, Math.ceil(c.sampleRate * dur), c.sampleRate), d = b.getChannelData(0); let l = 0; for (let i = 0; i < d.length; i++) { l = l * 0.97 + (Math.random() * 2 - 1) * 0.03; d[i] = l * 6 } return b }     // brownish
 
-export function openDreamWater({ scene = null, onDone = null, parent = document.body } = {}) {
+export function openDreamWater({ scene = null, onDone = null, parent = document.body, onWake = null } = {}) {
   if (document.getElementById('dw-root')) return null
   if (!document.getElementById('dw-style')) { const s = document.createElement('style'); s.id = 'dw-style'; s.textContent = CSS; document.head.appendChild(s) }
   const root = document.createElement('div'); root.id = 'dw-root'; parent.appendChild(root)
@@ -90,6 +92,10 @@ export function openDreamWater({ scene = null, onDone = null, parent = document.
   // surface is above: not waves seen from the side, but the bright rippling ceiling of the water, with the hull of a curragh on it, seen from
   // below, dark and ribbed, wobbling with the ripples. Then the sinking, the gasp, and black: the cabin's own waking takes over from there.
   let black = 0
+  // the eyes opening, after the gasp (onWake): [ms, half-height as a fraction of the screen]; a flutter, another, and open
+  const wake = { asked: false, ready: false, t0: null }, WAKE_MS = 3100
+  const LIDS = [[0, 0], [260, 0.035], [410, 0], [580, 0], [820, 0.1], [960, 0], [1150, 0], [2900, 0.95]]
+  const lids = (ms) => { for (let i = 1; i < LIDS.length; i++) if (ms < LIDS[i][0]) { const [a, ha] = LIDS[i - 1], [b, hb] = LIDS[i]; return lerp(ha, hb, 0.5 - 0.5 * Math.cos(Math.PI * (ms - a) / (b - a))) } return LIDS[LIDS.length - 1][1] }
   const bubbles = []
   for (let i = 0; i < 22; i++) bubbles.push({ x: rnd(i) * LW, y: rnd(i + 5) * LH * 1.2, s: rnd(i + 9) * 0.8 + 0.4, ph: rnd(i + 20) * 6.28 })
   const sgn = Math.sign
@@ -106,8 +112,8 @@ export function openDreamWater({ scene = null, onDone = null, parent = document.
     }
   }
   // The curragh from below, plainly a boat: long and narrow, its bow drawn to a lifted point, the stern squarer; tarred canvas
-  // over laths, the keel strip down the middle and the ribs across it, light catching the gunwales; two oars out each side,
-  // their blades down in the water. The ripples only sway it.
+  // over laths, the keel strip down the middle and the ribs across it, light catching the gunwales. Just the hull. The ripples
+  // only sway it.
   function paintHull(t, hx, hy, k) {
     const LX = 38 * k, LY = 6.5 * k, N = 40
     const half = (u) => u >= 0 ? LY * (1 - Math.pow(u, 2.1)) * (1 - 0.1 * u) : LY * (1 - Math.pow(-u, 4.5))   // bow (u > 0) fine, stern blunt
@@ -115,13 +121,6 @@ export function openDreamWater({ scene = null, onDone = null, parent = document.
     const top = edge(-1), bot = edge(1).reverse()
     const outline = () => { g.beginPath(); top.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); bot.forEach(([x, y]) => g.lineTo(x, y)); g.closePath() }
     g.save(); g.translate(hx, hy); g.rotate(-0.1 + Math.sin(t * 0.0006) * 0.025); g.translate(Math.sin(t * 0.0019) * 0.8, 0)
-    // the oars, behind the hull: from the gunwale out and down into the water, a blade at the end
-    for (const [u, s, ph] of [[-0.12, -1, 0], [-0.12, 1, 0.5], [0.3, -1, 1.1], [0.3, 1, 1.6]]) {
-      const x0 = u * LX, y0 = s * half(u) * 0.9, sw = Math.sin(t * 0.0012 + ph) * 0.12
-      const x1 = x0 - LX * (0.3 + sw), y1 = y0 + s * LY * 3
-      g.strokeStyle = 'rgba(16,26,30,.85)'; g.lineWidth = Math.max(1, 0.9 * k); g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke()
-      g.save(); g.translate(x1, y1); g.rotate(Math.atan2(y1 - y0, x1 - x0)); g.fillStyle = 'rgba(18,30,34,.8)'; g.fillRect(-1, -2.2 * k, 9 * k, 4.4 * k); g.restore()
-    }
     g.fillStyle = 'rgba(235,246,248,.32)'; g.save(); g.scale(1.06, 1.35); outline(); g.fill(); g.restore()     // the light round its edge
     g.fillStyle = '#0b1317'; outline(); g.fill()
     g.save(); outline(); g.clip()
@@ -177,6 +176,11 @@ export function openDreamWater({ scene = null, onDone = null, parent = document.
     if (el > nextBubble && el < C) { bubble(); nextBubble = el + 500 + Math.random() * 1100 }
     if (gasping && !gasped) { gasped = true; gasp() }
     black = Math.max(ease((el - C - 250) / 1100), 0.85 * ease((el - C + 900) / 1500))      // (the dark has nearly closed already as he goes)
+    if (onWake) {                                                                    // waking into the morning, not into black
+      black = Math.min(black, 0.3)                                                 // (the water stays, dim, round the edges)
+      if (!wake.asked && el > C - 1800) { wake.asked = true; Promise.resolve().then(onWake).catch(() => {}).then(() => { wake.ready = true }) }
+      if (wake.t0 == null && wake.ready && el > C + 200) { wake.t0 = el; root.style.background = 'transparent' }
+    }
 
     g.imageSmoothingEnabled = true
     paintWater(t, cam, hk)
@@ -187,8 +191,18 @@ export function openDreamWater({ scene = null, onDone = null, parent = document.
     if (canBlur) ctx.filter = `blur(${blur.toFixed(1)}px)`
     ctx.drawImage(lo, 0, 0, LW, LH, 0, 0, cv.width, cv.height)
     if (canBlur) ctx.filter = 'none'
-    const v = ctx.createRadialGradient(cv.width / 2, cv.height * 0.5, cv.height * 0.2 * (1 - 0.85 * p2), cv.width / 2, cv.height * 0.5, cv.height * (0.72 - 0.3 * p2)); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, `rgba(1,4,7,${(0.5 + 0.5 * p2).toFixed(2)})`); ctx.fillStyle = v; ctx.fillRect(0, 0, cv.width, cv.height)
-    if (el > E) { finish(); return }
+    const v = ctx.createRadialGradient(cv.width / 2, cv.height * 0.5, cv.height * 0.2 * (1 - 0.85 * p2), cv.width / 2, cv.height * 0.5, cv.height * (0.72 - 0.3 * p2)); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, `rgba(1,4,7,${(0.5 + (onWake ? 0.2 : 0.5) * p2).toFixed(2)})`); ctx.fillStyle = v; ctx.fillRect(0, 0, cv.width, cv.height)
+    if (wake.t0 != null) {                                                           // the eyes open on the room: cut out of the dream
+      const we = el - wake.t0, h = lids(we) * cv.height, cy = cv.height * 0.48, m = 60 * dpr
+      if (h > 0.5) {
+        ctx.save(); ctx.globalCompositeOperation = 'destination-out'; if (canBlur) ctx.filter = `blur(${(10 * dpr).toFixed(1)}px)`
+        ctx.beginPath(); ctx.moveTo(-m, cy); ctx.quadraticCurveTo(cv.width / 2, cy - 2 * h, cv.width + m, cy); ctx.quadraticCurveTo(cv.width / 2, cy + 2 * h, -m, cy); ctx.closePath(); ctx.fill()
+        ctx.restore()
+      }
+      root.style.opacity = String(1 - ease((we - 1900) / 1100))                       // the water round the edges goes too
+      if (we > WAKE_MS) { finish(); return }
+    } else if (el > E && !onWake) { finish(); return }
+    else if (el > E + 6000) { finish(); return }                                     // (a scene that never said it was ready)
     raf = requestAnimationFrame(frame)
   }
 

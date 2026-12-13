@@ -14,8 +14,9 @@
 
 import { SoundBoard } from '../../systems/soundBoard.js'
 import { ScrollingTextPlayer } from '../scrollingTextPlayer.js'
+import { paintLids } from '../eyes.js'
 
-const HOOD = '/assets/npcs/fearghus.png', HOOD_CROP = [24, 3, 24, 22], HOOD_BROOCH = [15.6, 16.5]      // his sprite: the hood and shoulders, and where the brooch is in that (unturned)
+const HOOD = '/assets/npcs/fearghus.png', HOOD_CROP = [21, 3, 30, 61], HOOD_BROOCH = [18.6, 16.5]      // his sprite: all of him from the hood down, and where the brooch is in that (unturned)
 
 const LW = 112
 const R = Math.round
@@ -93,7 +94,7 @@ export function openStewFeeding({ scene = null, onDone = null, parent = document
   const fit = () => { W = innerWidth; H = innerHeight; dpr = Math.min(2.5, devicePixelRatio || 1); cv.width = mk.width = Math.round(W * dpr); cv.height = mk.height = Math.round(H * dpr); LH = Math.max(150, R(LW * H / W)); lo.width = fc.width = LW; lo.height = fc.height = LH }
   const px = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(R(x), R(y), w, h) }
   const rnd = (i) => { const s = Math.sin(i * 127.1) * 43758.5453; return s - Math.floor(s) }
-  const ease = (u) => u * u * (3 - 2 * u)
+  const ease = (u) => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u) }      // (held to 0..1: unheld, the stew's level ran wild before and after each drink)
   const lerp = (a, b, u) => a + (b - a) * u
 
   // ── the story of it ───────────────────────────────────────────────────────────────────────────────────
@@ -122,7 +123,7 @@ export function openStewFeeding({ scene = null, onDone = null, parent = document
   // the near side); you drink; he tips it back and lowers it. Three times, a little less in it each time. Seen through a lens of F
   // pixels in the painted picture, its centre a little below eye level.
   const F = 100
-  const proj = (p) => { const z = Math.max(0.025, p[2]); return [LW / 2 + F * p[0] / z, LH * 0.55 - F * p[1] / z, z] }
+  const proj = (p) => { const z = Math.max(0.025, p[2]); return [LW / 2 + F * p[0] / z, LH * 0.47 - F * p[1] / z, z] }
   const add = (a, b, s = 1) => [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s]
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
   const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
@@ -193,7 +194,7 @@ export function openStewFeeding({ scene = null, onDone = null, parent = document
     if (!hood.complete || !hood.naturalWidth) return
     // in big plain pixels, as he is in the world, only nearer: no blur. Turned so the brooch is toward the middle, just above the bowl;
     // his face up at the edge of the eyes' opening. Dim: the fire touches only his near side.
-    const [cx, cy, cw, ch] = HOOD_CROP, S = 5, ox = 36 + R(Math.sin(t * 0.0004)), oy = 20 + R(Math.sin(t * 0.0003 + 1) * 0.8)
+    const [cx, cy, cw, ch] = HOOD_CROP, S = 5, ox = 21 + R(Math.sin(t * 0.0004)), oy = 20 + R(Math.sin(t * 0.0003 + 1) * 0.8)
     fg.clearRect(0, 0, LW, LH); fg.globalCompositeOperation = 'source-over'; fg.imageSmoothingEnabled = false
     fg.save(); fg.translate(ox + cw * S, oy); fg.scale(-1, 1); fg.drawImage(hood, cx, cy, cw, ch, 0, 0, cw * S, ch * S); fg.restore()
     fg.globalCompositeOperation = 'source-atop'
@@ -252,14 +253,34 @@ export function openStewFeeding({ scene = null, onDone = null, parent = document
       g.save(); poly(rim); g.clip()
       const ig = g.createLinearGradient(cen[0] - r, 0, cen[0] + r, 0); ig.addColorStop(0, 'rgba(0,0,0,.35)'); ig.addColorStop(0.6, 'rgba(150,96,52,.35)'); ig.addColorStop(1, 'rgba(0,0,0,0)')
       g.fillStyle = ig; g.fillRect(cen[0] - r * 1.2, cen[1] - r * 1.2, r * 2.4, r * 2.4)          // (the far wall lit, the near one dark)
-      if (bowl.level > 0.02) {                                                       // the stew: level, and run to the low side
-        const wp = add(w, UP, -dot(w, UP)), lc = add(add(C, w, -BD * (1 - 0.8 * bowl.level)), wp, BR * 0.55), lr = BR * (0.55 + 0.4 * bowl.level)
-        const surf = circ(lc, UP, lr * 1.3)
-        g.fillStyle = '#4a5826'; poly(surf); g.fill()
-        g.fillStyle = '#65752f'; poly(circ(lc, UP, lr * 0.85)); g.fill()
-        const sc = proj(lc)
-        for (let i = 0; i < 22; i++) { const q = surf[(i * 7) % surf.length], d = 0.15 + 0.75 * rnd(i + 21); px(lerp(sc[0], q[0], d), lerp(sc[1], q[1], d), Math.max(1, R(r * 0.05)), Math.max(1, R(r * 0.035)), i % 4 ? '#93a653' : (i % 3 ? '#d6b04e' : '#2f3a18')) }
-        g.fillStyle = 'rgba(255,190,120,.35)'; g.fillRect(R(sc[0] - r * 0.35), R(sc[1] - r * 0.08), Math.max(1, R(r * 0.18)), 1)          // the fire, on the stew
+      // The stew: its surface is level (square to UP) whatever the bowl does, at the height its depth puts it above the lowest point
+      // inside the bowl (the inside taken as a paraboloid: BD deep at the middle, 0 at the rim). Its edge is where that level meets the
+      // inside: found along rays out from near the lowest point, out to the rim at most (there, at your lips, it is at the rim).
+      const fill = 0.14 + 0.66 * bowl.level
+      if (fill > 0.02) {
+        const pa = [1, 0, 0], pb = cross(w, pa)                                       // the rim's plane: across, and toward its far side
+        const at = (x, y) => add(add(add(C, pa, x), pb, y), w, -BD * (1 - (x * x + y * y) / (BR * BR)))
+        const hOf = (x, y) => dot(at(x, y), UP)
+        const ga = dot(pa, UP), gb = dot(pb, UP), gl = Math.hypot(ga, gb), wu = Math.max(0.2, dot(w, UP))
+        const rs = Math.min(BR * 0.85, gl * BR * BR / (2 * BD * wu)), dxn = gl > 1e-4 ? -ga / gl : 0, dyn = gl > 1e-4 ? -gb / gl : 0
+        const hMin = hOf(dxn * rs, dyn * rs), hL = hMin + BD * fill
+        const qx = dxn * rs * 0.7, qy = dyn * rs * 0.7
+        if (hOf(qx, qy) < hL) {
+          const surf = []
+          for (let i = 0; i < 36; i++) {
+            const th = i / 36 * Math.PI * 2, dx = Math.cos(th), dy = Math.sin(th)
+            const bq = qx * dx + qy * dy, smax = -bq + Math.sqrt(Math.max(0, bq * bq - (qx * qx + qy * qy - BR * BR)))      // out to the rim
+            let s = smax, prev = 0
+            for (let k = 1; k <= 12; k++) { const sk = smax * k / 12; if (hOf(qx + dx * sk, qy + dy * sk) > hL) { let a = prev, b = sk; for (let j = 0; j < 6; j++) { const m = (a + b) / 2; if (hOf(qx + dx * m, qy + dy * m) > hL) b = m; else a = m } s = (a + b) / 2; break } prev = sk }
+            const x = qx + dx * s, y = qy + dy * s, p0 = at(x, y), lift = hL - dot(p0, UP)        // (at the rim, up to the level)
+            surf.push(proj(add(p0, UP, Math.max(0, lift))))
+          }
+          const sc = surf.reduce((a, q) => [a[0] + q[0] / surf.length, a[1] + q[1] / surf.length], [0, 0])
+          g.fillStyle = '#4a5826'; poly(surf); g.fill()
+          g.fillStyle = '#65752f'; poly(surf.map(q => [lerp(sc[0], q[0], 0.62), lerp(sc[1], q[1], 0.62)])); g.fill()
+          for (let i = 0; i < 22; i++) { const q = surf[(i * 7) % surf.length], d = 0.15 + 0.7 * rnd(i + 21); px(lerp(sc[0], q[0], d), lerp(sc[1], q[1], d), Math.max(1, R(r * 0.05)), Math.max(1, R(r * 0.035)), i % 4 ? '#93a653' : (i % 3 ? '#d6b04e' : '#2f3a18')) }
+          g.fillStyle = 'rgba(255,190,120,.35)'; g.fillRect(R(sc[0] - r * 0.3), R(sc[1] - r * 0.05), Math.max(1, R(r * 0.18)), 1)          // the fire, on the stew
+        }
       }
       g.restore()
     }
@@ -283,24 +304,13 @@ export function openStewFeeding({ scene = null, onDone = null, parent = document
     const t = performance.now(), age = t - ph.t0
     const lid = (lag) => {
       const tt = t - lag, since = tt - blink.t0, bl = since > 0 && since < 520 ? Math.sin(since / 520 * Math.PI) : 0, nb = (tt % 6200) < 340 ? Math.sin((tt % 6200) / 340 * Math.PI) : 0
-      let open = 0.2 + 0.018 * Math.sin(tt * 0.0009) - 0.03 * Math.max(0, Math.sin(tt * 0.00031 + 1)) - 0.035 * warm
+      let open = 0.29 + 0.02 * Math.sin(tt * 0.0009) - 0.03 * Math.max(0, Math.sin(tt * 0.00031 + 1)) - 0.035 * warm
       open *= 1 - Math.max(bl, nb * 0.85)
       if (ph.name === 'wait') open *= ease(Math.min(1, age / 1400))
       if (ph.name === 'close') open *= 1 - ease(Math.min(1, age / 2000))
       return Math.max(0, open)
     }
-    const Wc = mk.width, Hc = mk.height
-    mg.globalCompositeOperation = 'source-over'; mg.filter = 'none'; mg.clearRect(0, 0, Wc, Hc); mg.fillStyle = '#040202'; mg.fillRect(0, 0, Wc, Hc)
-    mg.globalCompositeOperation = 'destination-out'; if ('filter' in mg) mg.filter = `blur(${(7 * dpr).toFixed(1)}px)`
-    const h = Hc * lid(0), hw = Wc * 0.58, cy = Hc * 0.5
-    if (h >= 0.5) for (const [cxf, s] of [[0.24, 1], [0.76, -1]]) {                    // s: which way is in, toward the nose
-      const cx = Wc * cxf, X = (k) => cx + s * k * hw
-      mg.fillStyle = '#000'; mg.beginPath(); mg.moveTo(X(-1), cy - h * 0.05)
-      mg.bezierCurveTo(X(-0.5), cy - h * 1.32, X(0.4), cy - h * 1.32, X(1), cy + h * 0.12)            // the upper lid
-      mg.bezierCurveTo(X(0.45), cy + h * 0.95, X(-0.45), cy + h * 0.95, X(-1), cy - h * 0.05)         // the lower
-      mg.closePath(); mg.fill()
-    }
-    mg.globalCompositeOperation = 'source-over'; mg.filter = 'none'
+    paintLids(mg, mk.width, mk.height, lid(0), { dpr })                             // (ui/eyes.js: as in every waking)
     ctx.drawImage(mk, 0, 0)
   }
   function frame(t) {
@@ -316,7 +326,7 @@ export function openStewFeeding({ scene = null, onDone = null, parent = document
     g.globalAlpha = 0.24; g.drawImage(lo, Math.round(Math.sin(t * 0.0013) * 2), Math.round(Math.cos(t * 0.0009) * 1.5)); g.globalAlpha = 1               // the second image of a swimming head
     ctx.imageSmoothingEnabled = false; ctx.drawImage(lo, 0, 0, LW, LH, 0, 0, cv.width, cv.height)
     slit()
-    const v = ctx.createRadialGradient(cv.width / 2, cv.height * 0.5, cv.height * 0.18, cv.width / 2, cv.height * 0.5, cv.height * 0.72); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(4,2,2,.7)'); ctx.fillStyle = v; ctx.fillRect(0, 0, cv.width, cv.height)
+    const v = ctx.createRadialGradient(cv.width / 2, cv.height * 0.5, cv.height * 0.18, cv.width / 2, cv.height * 0.5, cv.height * 0.72); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(4,2,2,.35)'); ctx.fillStyle = v; ctx.fillRect(0, 0, cv.width, cv.height)
     raf = requestAnimationFrame(frame)
   }
 

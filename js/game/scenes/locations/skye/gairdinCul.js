@@ -71,7 +71,7 @@ export class GairdinCul extends SkyeScene {
     this.cameras.main.fadeIn(350, 0, 0, 0)
   }
 
-  _setupTapToPath() { this._tapOff = setupTapOnly(this) }
+  _setupTapToPath() { this._tapOff = setupTapOnly(this, { view: true }) }      // (tap to walk, and pinch and pan to look)
   playerLeine() { return true }                          // (as in the yard: in his léine, the brat over it)
   hasContinuousAnimation() { return true }
 

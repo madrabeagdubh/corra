@@ -35,6 +35,7 @@ import { paintScene } from './skyIsland.js'                              // the 
 import { hopMsForTuneKey } from './game/effects/championDance.js'
 import { getTuneKeyForChampion } from './game/systems/music/championTuneMapping.js'
 import { LANDS } from './skyLands.js'
+import { skyStarLayout, drawSkyStars } from './game/effects/skyStars.js'   // [oneSky] the night's own stars, the constellations' and the road's
 import { englishAlpha, englishPhaseFromAlpha } from './game/settings/gameSettings.js'   // [enCurve]
 import { createCourt } from './skyCourt3d.js'
 import { paintSkyGradient } from './game/systems/nightPalette.js'
@@ -128,6 +129,7 @@ const TRAITS = [
   ['magic', 'draíochtúil', 'an-draíochtúil', 'dhraíochtúil', 'magical'],
   ['luck', 'ámharach', 'an-ámharach', 'ámharach', 'lucky'],
 ]
+export { describe as describeChampion }      // (introModal.js: the hero, in the druid's words)
 function describe(ch) {
   const st = ch.stats || {}, fem = (ch.pronouns?.ga?.subject || 'sé') === 'sí'
   const ranked = TRAITS.map(t => [t, st[t[0]] ?? 0]).sort((a, b) => b[1] - a[1])
@@ -729,7 +731,7 @@ export function initStarSky({ champions, englishOpacity = 0.5, onChoose = () => 
       else { cam.x = -parSlide() * parCx(); cam.z = 0; cam.y = court.EYE; cam.hy = court.HY; cam.pitch = opening ? -0.75 * (1 - tiltDone) : 0 }
       skyPitch = Math.max(0, cam.pitch); const c = Math.cos(skyPitch), sn = Math.sin(skyPitch)
       RS = skyPitch > 1e-4 ? mmul([1, 0, 0, 0, c, sn, 0, -sn, c], R) : null
-      if (pendingHand && stage === 'under' && now - underT > 700) { const m = pendingHand; pendingHand = null; api.handOver(m) }
+      if (pendingHand && stage === 'under' && now - underT > 700 && oneReady()) { const m = pendingHand; pendingHand = null; api.handOver(m) }
     }
     if (!calmOk) { calmN = dt < 34 ? calmN + 1 : 0; if (calmN >= 24 || now - bornT > 4500) { calmOk = true; try { onReady() } catch (e) { } } }
     fdt = dt; draw(now, settled); veil(now)
@@ -1433,19 +1435,51 @@ export function initStarSky({ champions, englishOpacity = 0.5, onChoose = () => 
   // in the water: the night all round, its stars whirling the way the sky turns (against the clock), the moon carried
   // round with them, ripples going out
   const SPIN = 2.4, SPIN_UP = 1.6                                      // (the whirl's speed, rad/s; how long it takes to get up to it)
+  function oneReady() { return !ONE.on || !court || !ONE.follow || ONE.aligned || !ONE.layout || ONE.align === null }   // [oneSky]
   function swirlAt(now) { const a = Math.max(0, (now - dive.t) / 1000); return { a, ang: -SPIN * (a < SPIN_UP ? a * a / (2 * SPIN_UP) : SPIN_UP / 2 + (a - SPIN_UP)), w: SPIN * Math.min(1, a / SPIN_UP) } }
+  // [oneSky] The whirl becomes the night's own stars (skyStars.js), the ones the constellations will be seen among: the pool's
+  // reflection whirls a moment and fades into them as they come up to speed. They turn as the scene below will be turning when
+  // it comes up (the whole view round the middle, the star wheels racing), and the sky waits to hand over until the whirl is
+  // where the scene starts its own (ONE.align); then, as the sky fades into it, they follow the scene's own whirl as it slows
+  // (the scene tells us where it is: followScene), so what fades out and what fades in are the same stars in the same places.
+  const ONE = { on: !/[?&]onesky=0\b/.test(location.search), layout: null, psi: 0, degs: [0, 0, 0], last: 0, follow: null, following: false, align: null, aligned: false, cx: 0, cy: 0 }
+  const ONE_WHEELS = 30                                                // (the star wheels race as the scene's do, arriving: introModal ARRIVE_WHEELS)
+  function oneStep(now, w) {
+    if (!ONE.layout || ONE.layout.W !== innerWidth || ONE.layout.H !== innerHeight) { ONE.layout = skyStarLayout(innerWidth, innerHeight); ONE.cx = innerWidth / 2; ONE.cy = innerHeight / 2 }
+    const dt = ONE.last ? Math.min(64, now - ONE.last) : 0; ONE.last = now
+    if (ONE.following) {                                               // the scene is whirling: where it is, it says
+      const st = (() => { try { return ONE.follow?.() } catch (e) { return null } })()
+      if (st && !st.waiting) { ONE.psi = st.rot; ONE.degs = st.degs.slice(); ONE.cx = st.cx; ONE.cy = st.cy }   // (until it starts, held where it will)
+      return
+    }
+    if (ONE.aligned) return                                           // (held where the scene starts, the moment it takes over)
+    if (ONE.follow) { try { const st = ONE.follow(); if (st?.waiting) ONE.align = st.rot } catch (e) { } }   // (where the scene, built and waiting, will start)
+    const wd = w * 180 / Math.PI, step = wd * dt / 1000
+    if (ONE.align !== null) {                                          // the scene is ready and waiting: on round to where it starts
+      const toGo = (((ONE.psi - ONE.align) % 360) + 360) % 360
+      if (toGo <= step) { ONE.psi -= toGo; ONE.aligned = true; return }
+    }
+    ONE.psi -= step
+    ONE.layout.layers.forEach((L, i) => { ONE.degs[i] += L.speed * dt * ONE_WHEELS * (w / SPIN) })
+  }
   function drawSwirl(now) {
     const R0 = Math.hypot(W, H) / 2, cx = W / 2, cy = H / 2, { a, ang, w } = swirlAt(now)
     paintSkyGradient(g, W, H); g.fillStyle = 'rgba(2,4,12,0.3)'; g.fillRect(0, 0, W, H)
+    let kOne = 0
+    if (ONE.on) { oneStep(now, w); const u = Math.max(0, Math.min(1, (a - 0.5) / 1.3)); kOne = u * u * (3 - 2 * u) }
+    // (streaks while it whirls, as the reflection's were; drawn in as the scene comes ready, so they are dots when it takes over)
+    if (ONE.align !== null && !ONE.streakOff) ONE.streakOff = now
+    const kStreak = ONE.streakOff ? Math.max(0, 1 - (now - ONE.streakOff) / 600) : 1
+    if (kOne > 0) drawSkyStars(g, ONE.layout, ONE.degs, { rot: ONE.psi, cx: ONE.cx, cy: ONE.cy, alpha: kOne, sx: W / ONE.layout.W, sy: H / ONE.layout.H, trail: ONE.following || ONE.aligned ? 0 : w * 180 / Math.PI * 0.09 * kStreak })
     g.lineCap = 'round'
-    PSB.forEach((arr, b) => {                                         // (the stars in four strokes by brightness, not 700)
-      g.strokeStyle = `rgba(225,232,255,${((b + 0.5) / 4 * 0.8).toFixed(3)})`; g.lineWidth = 1 + (b + 0.5) / 4; g.beginPath()
+    if (kOne < 1) PSB.forEach((arr, b) => {                          // (the stars in four strokes by brightness, not 700)
+      g.strokeStyle = `rgba(225,232,255,${((b + 0.5) / 4 * 0.8 * (1 - kOne)).toFixed(3)})`; g.lineWidth = 1 + (b + 0.5) / 4; g.beginPath()
       for (const s2 of arr) { const r = Math.hypot(s2.u, s2.v) * R0, th = Math.atan2(s2.v, s2.u) + ang * (0.7 + 0.5 * (1 - r / R0)), tr = Math.min(0.5, w * 0.05 * (0.5 + s2.m)), rr = Math.max(1, r); g.moveTo(cx + Math.cos(th) * rr, cy + Math.sin(th) * rr); g.arc(cx, cy, rr, th, th + tr) }
       g.stroke()
     })
     for (let k = 0; k < 3; k++) {
       const age = ((a + k * 0.6) % 1.8) / 1.8, r = R0 * age
-      g.strokeStyle = `rgba(200,210,245,${(0.35 * (1 - age)).toFixed(3)})`; g.lineWidth = 2; g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.stroke()
+      g.strokeStyle = `rgba(200,210,245,${(0.35 * (1 - age) * (ONE.aligned ? 0 : 1)).toFixed(3)})`; g.lineWidth = 2; g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.stroke()
     }
     g.lineCap = 'butt'
   }
@@ -1806,12 +1840,17 @@ export function initStarSky({ champions, englishOpacity = 0.5, onChoose = () => 
     setEnglishOpacity(v) { setRaw(englishPhaseFromAlpha(v)) },
     englishOpacity() { return englishAlpha(englishOpacity) },
     // where the moon is, as { cx, cy, d } in px (heroSlots.js sets a saved hero's face on it)
+    // [oneSky] the scene below, once built: () => { rot, degs, cx, cy } (its view's turn in degrees, its star wheels', the middle
+    // it turns round), as it is now. Its arrival starts from swirlState().degs, its wheels where the whirl's are.
+    followScene(fn) { ONE.follow = fn },
+    swirlState() { return ONE.on && ONE.layout && !ONE.following ? { degs: ONE.degs.slice() } : ONE.handDegs ? { degs: ONE.handDegs } : null },
     moonGeometry() { const mp = moonAt() || [PX, PY]; return { cx: mp[0], cy: mp[1], d: mR * 2 * 0.92 } },
     // from in the water to whatever has come up underneath: the sky fades out over `ms`, its music with it, and goes
     handOver(ms = 1400, onStart = null) {
       if (gone) return
       if (onStart) handStart = onStart
-      if (court && (stage !== 'under' || performance.now() - underT < 700)) { pendingHand = ms; return }   // (not before we are in the water)
+      if (court && (stage !== 'under' || performance.now() - underT < 700 || !oneReady())) { pendingHand = ms; return }   // (not before we are in the water; [oneSky] nor before the whirl is round to where the scene starts)
+      if (ONE.on && court && ONE.follow) { ONE.handDegs = ONE.degs.slice(); ONE.following = true }
       try { handStart?.() } catch (e) { } handStart = null
       music.hush(true); cv.style.pointerEvents = 'none'; cv.style.transition = `opacity ${ms}ms ease`
       requestAnimationFrame(() => { cv.style.opacity = '0' })

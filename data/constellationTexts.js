@@ -38,11 +38,6 @@ export const constellationTexts = {
            },
         ],
         completion: [
-           {
-                ga: 'Tagann ufás orm ag faire na spéire',
-                en: 'terror seizes me at my watching',
-                speaker: 'druid',
-            },
 
 		{
 
@@ -54,7 +49,16 @@ export const constellationTexts = {
  
 
 	    },
-          
+ 
+
+
+		{
+                ga: 'Tagann ufás orm ag faire na spéire',
+                en: 'terror seizes me at my watching',
+                speaker: 'druid',
+            },
+
+         
         ],
     },
     // ── Cúirt Fhomhóir — The Court of Fomor (Corona Borealis) ──
@@ -66,24 +70,19 @@ export const constellationTexts = {
                 speaker: 'queen',
             },
             {
-                ga: 'Is mairg don spéir',
-                en: 'Woe to the sky',
+                ga: 'Is mairg don spéir a éiríonn' ,
+                en: 'Woe to the sky that rises',
                 speaker: 'queen',
             },
             {
-                ga: 'a éiríonn in aghaidh mo ghaiscígh sciathghela!',
-                en: 'that rises against my shield-bright warriors!',
+                ga: 'in aghaidh mo ghaiscígh sciathghela!',
+                en: 'against my shield-bright warriors!',
                 speaker: 'queen',
             },
-            {
-                ga: 'Ní chasfaidh neamh iad',
-                en: 'Heaven will not turn them',
-                speaker: 'queen',
-            },
-        ],
+                   ],
         completion: [
             {
-                ga: 'Gabh do chlaíomh geal in aghaidh Thethra, mar sin',
+                ga: 'Ardaigh do chlaíomh geal i gcoinne Thethra, mar sin',
                 en: 'Then take up your bright sword against Tethra',
                 speaker: 'druid',
             },
@@ -93,8 +92,8 @@ export const constellationTexts = {
                 speaker: 'druid',
             },
             {
-                ga: 'Déan caoineadh ar do shluatha cróga',
-                en: 'Mourn your valiant hosts',
+                ga: 'Agus caoin do shluatha cróga',
+                en: 'And mourn your valiant hosts',
                 speaker: 'druid',
             },
             {
@@ -118,37 +117,22 @@ draoi: {
                 speaker: 'queen',
             },
             {
-                ga: 'Nach bhfuil iarsma dóchais fágtha?',
-                en: 'Is there naught of hope remaining?',
+                ga: 'Nach bhfuil rialtbhuíon bheag amháin ag iompú',
+                en: 'Is there no small constellation turning',
                 speaker: 'queen',
             },
-            {
-                ga: 'Réaltbhuíon bheag amháin ag iompú',
-                en: 'No small constellation turning',
-                speaker: 'queen',
-            },
-            {
+                   {
                 ga: 'Ó ríocht fhuar Thethra',
                 en: "From Tethra's cold dominion",
                 speaker: 'queen',
-            },
-            {
-                ga: 'i dtreo teas na maidine?',
-                en: 'toward the warmth of morning?',
-                speaker: 'queen',
+           
             },
         ],
-
-
-
-
-
-
 
 	completion: [
             {
                 ga: 'Fan. Fan. Ná caoin go fóill.',
-                en: 'Hold. Hold. Let not thy voice rise further.',
+                en: 'Hold. Hold. Don\'t cry yet.',
                 speaker: 'druid',
             },
         ],
@@ -157,27 +141,40 @@ draoi: {
     laoch: {
         waiting: [
             {
-                ga: 'Tá neach sa spéir anocht, nach raibh ann aréir.',
-                en: 'There is a thing upon the sky this night that was not there the night before.',
+                 ga: 'Féach! Sin réaltbhuíon anaithnid dom le linn mo bhlianta faire',
+                en: 'See! That is a constellation unknown to me in all my years of watching,',
                 speaker: 'druid',
+            
             }
         ],
+
+
         completion: [
             {
-                ga: 'Réaltbhuíon anaithnid dom le linn mo bhlianta faire,',
-                en: 'A constellation unknown to me in all my years of watching,',
+                ga: "Laoch, b'fhéidir,",
+                gaBan: "Banlaoch, b'fhéidir,",
+                en: 'A hero, perhaps,',
+                enBan: 'A heroine, perhaps,',
                 speaker: 'druid',
             },
+            { ga: '{ainm}, a deir na réalta.', en: '{ainm}, say the stars.', speaker: 'druid' },
+         
+
             {
-                ga: 'Laoch bféidir nar fuair fáilte.',
-                en: 'A hero perhaps unhearalded.',
+                ga: 'Ach níor chan file a ainm fós.',
+                gaBan: 'Ach níor chan file a hainm fós.',
+                en: 'But no poet has sung his name yet.',
+                enBan: 'But no poet has sung her name yet.',
                 speaker: 'druid',
             },
-            {
-                ga: 'Sin mo léargas, a bhanríon. Tá an chuid eile i ndán dúinn.',
-                en: 'That is my insight, O queen. The rest is fate.',
-                speaker: 'druid',
-            },
-        ],
+       ],
     },
 };
+
+
+
+
+
+
+
+        

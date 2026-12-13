@@ -378,14 +378,15 @@ async function startSkyFront(heroSlots) {
     const { initStarSky } = await import('./starSky.js');
     let sky = null, chosen = false, constellationsSeen = false;
     // on to the road with the champion, their tune starting (the road brings in the rest of the session)
-    const toRoad = (champ, sliderValue, amerginLine) => {
+    const toRoad = (champ, sliderValue, amerginLine, held = null) => {
         try {
             if (!musicPlayer) musicPlayer = getPrewarmedPlayer() || new TradSessionPlayer();
             playChampionTune(getTuneKeyForChampion(champ));
         } catch (e) { console.warn('[skyFront] tune:', e); }
         import('./tutorialOrAdventure.js').then(m => {
             // a returning player is offered the road (Training / Bog); a first-time player goes straight on to the dawn crossing
-            if (m.isReturning()) m.initTutorialOrAdventure(champ, sliderValue, amerginLine); else m.skipToCrossing(champ);
+            // [heldSign] held: the hero's sign as the constellation scene left it on the screen; the road takes it from there
+            if (m.isReturning()) m.initTutorialOrAdventure(champ, sliderValue, amerginLine, { held }); else m.skipToCrossing(champ);
         });
     };
     const open = (opening) => {
@@ -404,10 +405,12 @@ async function startSkyFront(heroSlots) {
                 const gc = document.getElementById('gameContainer'); if (gc) gc.style.display = '';
                 // the scene comes in whirling, as out of the water; the whirl starts as the sky begins to fade into it
                 let goArrive = null; const arriveGate = new Promise(r => { goArrive = r; });
-                initConstellationScene((sliderValue, amerginLine) => {
+                initConstellationScene((sliderValue, amerginLine, hold) => {
                     GameSettings.setEnglishOpacity(sliderValue);
-                    toRoad(champ, sliderValue, amerginLine);
-                }, phase, { dialSeen: true, heroSign: sign, arriveSpin: true, arriveWait: () => arriveGate,
+                    toRoad(champ, sliderValue, amerginLine, hold?.sign ? { ...hold.sign, sky: hold.sky || null } : null);
+                }, phase, { dialSeen: true, heroSign: sign, hero: champ, arriveSpin: true, arriveWait: () => arriveGate,
+                            holdSign: () => import('./tutorialOrAdventure.js').then(m => m.isReturning()),   // [heldSign] only the road holds it
+                            skyFollow: (fn) => sky.followScene?.(fn), arriveState: () => sky.swirlState?.(),     // [oneSky] the whirl's stars are the scene's
                             onReady: () => sky.handOver(1200, () => goArrive()) });
             },
         });

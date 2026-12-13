@@ -478,6 +478,7 @@ if (this.scene?.isColliding?.(this.targetX, this.targetY)) {
       this._stepGroundH     = null;
     }
 
+    this._blockedKey   = null;      // a step taken: whatever stopped him before no longer holds this way (held on, it did: an invisible wall)
     this.isMoving      = true;
     this.moveProgress  = 0;
     this.moveDirection = { x: dx, y: dy };

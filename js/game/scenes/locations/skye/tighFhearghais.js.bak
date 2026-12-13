@@ -254,7 +254,7 @@ export class TighFhearghais extends SkyeScene {
     this._dead = true
     // (Phaser keeps this scene object between visits: what was true of the last visit must not carry into the next. The day
     // is let in again when he comes back in; left true, the room stayed in its night light.)
-    this._dayIn = false; this._mayGoOut = false; this._vaseOpen = false; this._vasePending = false; this._hold = false
+    this._dayIn = false; this._mayGoOut = false; this._vaseOpen = false; this._vasePending = false; this._hold = false; this._woke = false
     PerspectiveGroundRenderer.FOCAL_LENGTH = focal
     PerspectiveGroundRenderer.CLIP_TOP_FRAC = null
     PerspectiveGroundRenderer.TILES_ACROSS = across
@@ -613,9 +613,9 @@ export class TighFhearghais extends SkyeScene {
     cancelAnimationFrame(S.raf); S.spark.remove(); S.dim.remove(); S.sweep?.remove()
   }
   // the dream after the second stew, the drowning (ui/dream/dreamWater.js): near the boat, sinking into the dark; the next morning follows
-  _openDream(onDone) {
+  _openDream(onDone, onWake = null) {
     if (this._dreamOpen || this._stewOpen || this._vaseOpen || this._dead) return
-    this._dream = openDreamWater({ scene: this, onDone })      // sets this._dreamOpen while it is up
+    this._dream = openDreamWater({ scene: this, onDone, onWake })      // sets this._dreamOpen while it is up (onWake: the eyes open on the room, out of the dream)
   }
   // the first stew, from the bed (ui/stew/stewFeeding.js): he feeds you, as medicine
   _openStew(onDone, lines = null) {
@@ -849,7 +849,7 @@ export class TighFhearghais extends SkyeScene {
       await new Promise(res => this._stewTwo(res)); if (this._dead) return
       GameState.addNote('rec_stew2')
       black()
-      await new Promise(res => this._openDream(res)); if (this._dead) return     // asleep: the drowning, near the boat, and down into the dark
+      await new Promise(res => this._openDream(res, () => this._wakeToKnife())); if (this._dead) return     // asleep: the drowning, near the boat, and down; and the eyes open on the morning
       phase = 'knife'
     }
     if (phase === 'knife') { await this._knifeMorning(); return }         // the knife, and the garden: out of the door, and back
@@ -872,17 +872,32 @@ export class TighFhearghais extends SkyeScene {
   // be back before he falls (recovery nodes 12, 13). Taking the knife (on the table's near end) puts it on the moon (the
   // garden: effects/cutting.js) and opens the door to him, in his léine (the brat goes on outside).
   async _knifeMorning() {
+    if (!this._woke) { await this._knifeMorningRoom(); if (this._dead) return; await new Promise(res => this._openEyes(res)); if (this._dead) return }
+    this._woke = false
+    this._rise(); this._locked = false; this.narrativeInProgress = false; this._showPad()
+    await this._rec(12); if (this._dead) return                       // "I am well." "You can barely stand." ... "Bring me flowers."
+    this._lookZone('knife', [6, 6], { ga: 'Scian', en: 'Knife' })
+    this._knifeOnTable = true
+  }
+  // the morning of the knife, made ready behind closed eyes: in bed, Fergus by the window, the knife on the table, the day in
+  async _knifeMorningRoom() {
     const f = this._fearghas, pgr = this.perspectiveGround
     this._locked = true; this.narrativeInProgress = true; this._lockBrooch()
     this._setTop('bed', 'assets/tigh/bedTop.png'); this._sleeper(true); pgr._playerHidden = true; this._placePlayer(MAP.bed)
     if (f) { this._fearghasGone = false; f.hidden = false; f.tileX = 6; f.tileY = 4; f.pose = { dy: 0, sy: 1, sx: -1 } }       // by the window
     await this._tableTop('knife')
     if (!this._dayIn) { await this._openCurtain(1); this._dayIn = true }
-    await new Promise(res => this._openEyes(res)); if (this._dead) return
-    this._rise(); this._locked = false; this.narrativeInProgress = false; this._showPad()
-    await this._rec(12); if (this._dead) return                       // "I am well." "You can barely stand." ... "Bring me flowers."
-    this._lookZone('knife', [6, 6], { ga: 'Scian', en: 'Knife' })
-    this._knifeOnTable = true
+  }
+  // out of the dream straight into the morning (dreamWater.js onWake): the room made ready under the dream, and the dream's own eyes
+  // open on it, blurred at first, the focus coming back
+  async _wakeToKnife() {
+    await this._knifeMorningRoom(); if (this._dead) return
+    document.getElementById('tigh-dark')?.remove(); document.getElementById('landfall-veil')?.remove()
+    this._fireUp(1)
+    const box = document.getElementById('gameContainer') || this.game.canvas
+    box.style.transition = 'none'; box.style.filter = 'blur(9px)'
+    this.time.delayedCall(3200, () => { box.style.transition = 'filter 1800ms ease-out'; box.style.filter = 'blur(0px)' })      // (as the eyes open wide)
+    this._woke = true
   }
   async _takeKnife() {
     if (!this._knifeOnTable || this._hold) return

@@ -37,6 +37,7 @@
 import Phaser from 'phaser';
 import { NIGHT, SKY_SPIN } from '../systems/nightPalette.js';
 import { quality } from '../systems/quality.js';
+import { SKY_LAYERS, STAR_SCALE as SKY_STAR_SCALE, skyStarLayout, wedgeFor, radiiFor } from './skyStars.js';   // [oneSky]
 
 const TEX = 'starGlyphs';
 const CELL = 9;
@@ -47,15 +48,7 @@ const CELL = 9;
    shares one clock, and rendering it that way looked correct and felt dead. The
    spread reads as depth, and depth is more engaging than accuracy here. This is
    a sky with a dial at the centre of it, not an almanac. */
-const LAYERS = [
-    // Brightened from the original 0.08/0.30, 0.15/0.52, 0.28/0.75 -- alpha is
-    // set once per star at creation, not recomputed per frame, so this is a
-    // free change with no ongoing cost.
-    // [oneNight] More, smaller stars, as the champion sky has them (was 560/760/180, crosses among them).
-    { key:'bg',    n:1300, ms:180000, depth:3, frames:['s','s','s'], minA:0.12, maxA:0.42 },
-    { key:'drift', n:1500, ms: 90000, depth:4, frames:['s','s','m'], minA:0.20, maxA:0.66 },
-    { key:'fg',    n: 300, ms: 60000, depth:5, frames:['m','m','l'], minA:0.40, maxA:0.95 },
-];
+const LAYERS = SKY_LAYERS;   // [oneSky] the one night's layers, in skyStars.js
 
 // Trails: each star gets this many extra bobs lagging behind its head, alpha
 // falling off geometrically per segment. 0 disables trails entirely.
@@ -89,26 +82,7 @@ function ensureTexture(scene) {
     t.add('l', 0, CELL * 2, 0, CELL, CELL);
 }
 
-/* The wedge of sky the screen occupies as seen from the hub, padded. Returns
-   null when the hub is inside the screen, meaning: use the whole circle. */
-function wedgeFor(hx, hy, W, H) {
-    // Strict: a hub sitting exactly ON an edge still only sees a half-plane,
-    // and spreading stars over the full circle would waste half of them
-    // off-screen. Only a hub genuinely inside the frame needs 2π.
-    if (hx > 0 && hx < W && hy > 0 && hy < H) return null;
-    const angs = [[0,0],[W,0],[0,H],[W,H]].map(([x,y]) => Math.atan2(y - hy, x - hx));
-    let lo = Math.min(...angs), hi = Math.max(...angs);
-    if (hi - lo > Math.PI) return null;          // hub straddles: play it safe
-    const pad = 0.18;
-    return { lo: lo - pad, hi: hi + pad };
-}
-
-function radiiFor(hx, hy, W, H) {
-    const corners = [[0,0],[W,0],[0,H],[W,H]];
-    const d = ([x,y]) => Math.hypot(x - hx, y - hy);
-    const nx = Math.max(0, Math.min(W, hx)), ny = Math.max(0, Math.min(H, hy));
-    return { min: Math.hypot(nx - hx, ny - hy), max: Math.max(...corners.map(d)) };
-}
+// [oneSky] wedgeFor and radiiFor are skyStars.js's now
 
 /**
  * @param {Phaser.Scene} scene
@@ -118,10 +92,7 @@ function radiiFor(hx, hy, W, H) {
  */
 /* Diagnostics — see patch_star_probe.py. Inert unless the URL asks. */
 const _sq = (typeof location !== 'undefined' && location.search) || '';
-const STAR_SCALE = (() => {
-    const m = /[?&]stars=([0-9.]+)/.exec(_sq);
-    return m ? Math.max(0.02, parseFloat(m[1]) || 1) : quality.get().stars;       // (?stars= wins; else the device's tier)
-})();
+const STAR_SCALE = SKY_STAR_SCALE;   // [oneSky]
 const NO_STAR_DRAW = /[?&]noStarDraw\b/.test(_sq);
 
 export function createStarField(scene, opts = {}) {
@@ -170,9 +141,10 @@ export function createStarField(scene, opts = {}) {
     let wedge = wedgeFor(hx, hy, W, H);
     let rad   = radiiFor(hx, hy, W, H);
 
-    const rng = new Phaser.Math.RandomDataGenerator(['oíche2025']);
+    // [oneSky] the stars themselves are skyStars.js's layout, the same for the well's whirl and the road
+    const layout = skyStarLayout(W, H, { hubX: hubXf, hubY: hubYf, falloff });
 
-    const layers = LAYERS.map(L => {
+    const layers = LAYERS.map((L, li) => {
         const blitter = scene.add.blitter(0, 0, TEX)
             .setScrollFactor(0).setDepth(L.depth)
             .setBlendMode(Phaser.BlendModes.ADD);
@@ -180,15 +152,8 @@ export function createStarField(scene, opts = {}) {
         if (NO_STAR_DRAW) blitter.visible = false;
 
         const stars = [];
-        const count = Math.max(1, Math.round(L.n * STAR_SCALE));
-        for (let i = 0; i < count; i++) {
-            const u = rng.frac();
-            const r = rad.min + (rad.max - rad.min) * Math.pow(u, falloff);
-            const t = (r - rad.min) / Math.max(1, rad.max - rad.min);
-            const a = wedge ? rng.realInRange(wedge.lo, wedge.hi)
-                            : rng.realInRange(-Math.PI, Math.PI);
-            const frame = L.frames[rng.between(0, L.frames.length - 1)];
-            const baseAlpha = rng.realInRange(L.minA, L.maxA) * (1 - DIM * t);
+        for (const st of layout.layers[li].stars) {
+            const { r, a, frame } = st, baseAlpha = st.alpha;
             // bobs[0] is the head; bobs[1..] are trail segments, each fainter
             // and, once positioned in render(), lagging further behind.
             const bobs = [];

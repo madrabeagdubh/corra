@@ -13,6 +13,7 @@
 // Dev: ?scene=skye_tigh_fhearghais&script=0&dream=1
 
 import { SoundBoard } from '../../systems/soundBoard.js'
+import { cutEyes } from '../eyes.js'
 
 const LW = 112
 const R = Math.round
@@ -94,7 +95,7 @@ export function openDreamWater({ scene = null, onDone = null, parent = document.
   let black = 0
   // the eyes opening, after the gasp (onWake): [ms, half-height as a fraction of the screen]; a flutter, another, and open
   const wake = { asked: false, ready: false, t0: null }, WAKE_MS = 3100
-  const LIDS = [[0, 0], [260, 0.035], [410, 0], [580, 0], [820, 0.1], [960, 0], [1150, 0], [2900, 0.95]]
+  const LIDS = [[0, 0], [260, 0.05], [410, 0], [580, 0], [820, 0.13], [960, 0], [1150, 0], [2900, 1.1]]
   const lids = (ms) => { for (let i = 1; i < LIDS.length; i++) if (ms < LIDS[i][0]) { const [a, ha] = LIDS[i - 1], [b, hb] = LIDS[i]; return lerp(ha, hb, 0.5 - 0.5 * Math.cos(Math.PI * (ms - a) / (b - a))) } return LIDS[LIDS.length - 1][1] }
   const bubbles = []
   for (let i = 0; i < 22; i++) bubbles.push({ x: rnd(i) * LW, y: rnd(i + 5) * LH * 1.2, s: rnd(i + 9) * 0.8 + 0.4, ph: rnd(i + 20) * 6.28 })
@@ -111,29 +112,21 @@ export function openDreamWater({ scene = null, onDone = null, parent = document.
       }
     }
   }
-  // The curragh from below, plainly a boat: long and narrow, its bow drawn to a lifted point, the stern squarer; tarred canvas
-  // over laths, the keel strip down the middle and the ribs across it, light catching the gunwales. Just the hull. The ripples
-  // only sway it.
+  // The curragh from below, plainly a boat: long and narrow, its bow drawn to a lifted point, the stern squarer, seen a little
+  // end-on (shorter than it is). Only its outside: tarred canvas, black, against the bright surface (its ribs are inside it).
+  // The ripples only sway it.
   function paintHull(t, hx, hy, k) {
-    const LX = 38 * k, LY = 6.5 * k, N = 40
+    const LX = 29 * k, LY = 7 * k, N = 40
     const half = (u) => u >= 0 ? LY * (1 - Math.pow(u, 2.1)) * (1 - 0.1 * u) : LY * (1 - Math.pow(-u, 4.5))   // bow (u > 0) fine, stern blunt
     const edge = (s) => { const pts = []; for (let i = 0; i <= N; i++) { const u = -1 + 2 * i / N; pts.push([u * LX, s * half(u)]) } return pts }
     const top = edge(-1), bot = edge(1).reverse()
     const outline = () => { g.beginPath(); top.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); bot.forEach(([x, y]) => g.lineTo(x, y)); g.closePath() }
     g.save(); g.translate(hx, hy); g.rotate(-0.1 + Math.sin(t * 0.0006) * 0.025); g.translate(Math.sin(t * 0.0019) * 0.8, 0)
     g.fillStyle = 'rgba(235,246,248,.32)'; g.save(); g.scale(1.06, 1.35); outline(); g.fill(); g.restore()     // the light round its edge
-    g.fillStyle = '#0b1317'; outline(); g.fill()
-    g.save(); outline(); g.clip()
-    const sh = g.createLinearGradient(0, -LY, 0, LY); sh.addColorStop(0, 'rgba(120,145,152,.45)'); sh.addColorStop(0.3, 'rgba(40,58,64,.15)'); sh.addColorStop(0.5, 'rgba(0,0,0,0)'); sh.addColorStop(0.7, 'rgba(40,58,64,.15)'); sh.addColorStop(1, 'rgba(120,145,152,.45)')
-    g.fillStyle = sh; g.fillRect(-LX, -LY, LX * 2, LY * 2)                                                      // round-bellied: pale towards the gunwales
-    g.strokeStyle = 'rgba(78,100,108,.55)'; g.lineWidth = 1
-    for (let i = 1; i < 15; i++) { const u = -0.94 + i * 0.13, x = u * LX, w = half(u); g.beginPath(); g.moveTo(x + 1.2 * k, -w); g.quadraticCurveTo(x - 1.4 * k, 0, x + 1.2 * k, w); g.stroke() }   // the ribs
-    g.strokeStyle = 'rgba(150,172,178,.6)'; g.lineWidth = Math.max(1, 1.1 * k); g.beginPath(); g.moveTo(-LX * 0.98, 0); g.lineTo(LX * 0.97, 0); g.stroke()       // the keel strip
-    g.restore()
-    g.strokeStyle = 'rgba(205,222,226,.55)'; g.lineWidth = 1; g.beginPath(); top.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke()    // the gunwales, catching the light
-    g.beginPath(); edge(1).forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke()
+    g.fillStyle = '#05090b'; outline(); g.fill()
     g.restore()
   }
+
   function paintWater(t, cam, hk) {
     const cb = lerp(-34, LH * 0.3, cam), dark2 = 0.5 * p2
     const gr = g.createLinearGradient(0, cb, 0, cb + LH * 1.35)
@@ -143,7 +136,9 @@ export function openDreamWater({ scene = null, onDone = null, parent = document.
     const sh = g.createLinearGradient(0, cb, 0, cb + LH * 1.1); sh.addColorStop(0, 'rgba(190,208,214,.15)'); sh.addColorStop(1, 'rgba(190,208,214,0)'); g.fillStyle = sh
     for (let k = -3; k <= 6; k++) {                                                                                       // soft shafts of light, wide and far apart
       const x = k * 20 + Math.sin(t * 0.00035 + k * 1.7) * 8, w = 5 + 3 * Math.sin(k * 2.3 + t * 0.0006)
-      g.beginPath(); g.moveTo(x - w, cb); g.lineTo(x + w, cb); g.lineTo(x * 1.5 + w * 4, cb + LH * 1.1); g.lineTo(x * 1.5 - w * 4, cb + LH * 1.1); g.fill()
+      const y0 = Math.min(cb, 0) - 30, s0 = (y0 - cb) / (LH * 1.1)                                                     // (from above the top of the screen: their tops never seen)
+      const xl = (s) => (x - w) + ((x * 1.5 - w * 4) - (x - w)) * s, xr = (s) => (x + w) + ((x * 1.5 + w * 4) - (x + w)) * s
+      g.beginPath(); g.moveTo(xl(s0), y0); g.lineTo(xr(s0), y0); g.lineTo(xr(1), cb + LH * 1.1); g.lineTo(xl(1), cb + LH * 1.1); g.fill()
     }
     for (let i = 0; i < 6; i++) {                                                                                         // slow haze, drifting at different depths
       const cx = ((rnd(i + 40) * LW * 1.6 + t * 0.003 * (0.4 + rnd(i + 50))) % (LW * 1.6)) - LW * 0.3, cy = LH * (0.1 + rnd(i + 60) * 0.9), rr = 38 + rnd(i + 70) * 34
@@ -193,12 +188,8 @@ export function openDreamWater({ scene = null, onDone = null, parent = document.
     if (canBlur) ctx.filter = 'none'
     const v = ctx.createRadialGradient(cv.width / 2, cv.height * 0.5, cv.height * 0.2 * (1 - 0.85 * p2), cv.width / 2, cv.height * 0.5, cv.height * (0.72 - 0.3 * p2)); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, `rgba(1,4,7,${(0.5 + (onWake ? 0.2 : 0.5) * p2).toFixed(2)})`); ctx.fillStyle = v; ctx.fillRect(0, 0, cv.width, cv.height)
     if (wake.t0 != null) {                                                           // the eyes open on the room: cut out of the dream
-      const we = el - wake.t0, h = lids(we) * cv.height, cy = cv.height * 0.48, m = 60 * dpr
-      if (h > 0.5) {
-        ctx.save(); ctx.globalCompositeOperation = 'destination-out'; if (canBlur) ctx.filter = `blur(${(10 * dpr).toFixed(1)}px)`
-        ctx.beginPath(); ctx.moveTo(-m, cy); ctx.quadraticCurveTo(cv.width / 2, cy - 2 * h, cv.width + m, cy); ctx.quadraticCurveTo(cv.width / 2, cy + 2 * h, -m, cy); ctx.closePath(); ctx.fill()
-        ctx.restore()
-      }
+      const we = el - wake.t0
+      cutEyes(ctx, cv.width, cv.height, lids(we), { dpr })                            // (ui/eyes.js: the two eyes, as in every waking)
       root.style.opacity = String(1 - ease((we - 1900) / 1100))                       // the water round the edges goes too
       if (we > WAKE_MS) { finish(); return }
     } else if (el > E && !onWake) { finish(); return }

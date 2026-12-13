@@ -28,6 +28,7 @@
 // Fergus reads it: vase.speak(lines) puts his words over the scene, one after another (each { ga, en }), and resolves.
 
 import { SPECIES, MEADOW_SPECIES, BACK_SPECIES } from '../../effects/vegetation.js'
+import { ScrollingTextPlayer } from '../scrollingTextPlayer.js'
 import { GameState } from '../../systems/gameState.js'
 import { GameSettings } from '../../settings/gameSettings.js'
 import { FONTS } from '../../systems/gameTypography.js'
@@ -199,9 +200,9 @@ export function openVase({ scene = null, onClose = null, parent = document.body,
   const ctx = cv.getContext('2d')
   const VESSEL = (vessel || new URLSearchParams(location.search).get('vessel')) === 'clay' ? 'clay' : 'crystal'
   const lo = document.createElement('canvas'), g = lo.getContext('2d')
-  const bx = document.createElement('button'); bx.className = 'vt-x'; bx.setAttribute('aria-label', 'Close')
+  const bx = document.createElement('button'); bx.className = 'vt-x'; bx.setAttribute('aria-label', 'Close')       // (not for a reading: the candle is the way out)
   bx.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>'
-  root.appendChild(bx)
+  if (!reading) root.appendChild(bx)
 
   // ── the room, as a little 3D scene (painted pixels) ─────────────────────────────────────────────────────────
   // World: X to the right, Y up, Z toward you; the origin is the middle of the jug's mouth. The camera turns about the jug
@@ -209,7 +210,7 @@ export function openVase({ scene = null, onClose = null, parent = document.body,
   // ones hide farther ones, and the candle's light falls on whichever side faces it.
   let W = 0, H = 0, dpr = 1, LH = 242
   const cx = LW / 2 + 10, VH = 46, WD = 46, PS = 0.0045, YAWMAX = Infinity, PMIN = 0.14, PMAX = 0.8
-  const KX0 = -8.5, KZ0 = 40, FLAME = 16
+  const KX0 = -24, KZ0 = 34, FLAME = 16       // (to the right of the jug: the bottom centre is the moon's)
   let KX = KX0, KZ = KZ0                    // the candle: on the table, to the right and in front
   let baseY = 0, mouthY = 0, trayY = 0, topLimit = 0
   let pitch = 0.42, pitchBase = 0.42, pitchTarget = 0.42, yawBase = 0, yawVel = 0, yawTarget = 0, yaw = 0, C = 1, SN = 0, flick = 0
@@ -995,30 +996,30 @@ export function openVase({ scene = null, onClose = null, parent = document.body,
   addEventListener('resize', onResize)
   function close() {
     if (closed) return
-    closed = true; removeEventListener('resize', onResize); cancelAnimationFrame(raf); timers.forEach(clearTimeout); breath.stop(); ask?.remove(); grindStop(); gutStop()
+    closed = true; removeEventListener('resize', onResize); cancelAnimationFrame(raf); timers.forEach(clearTimeout); breath.stop(); ask?.remove(); grindStop(); gutStop(); player?.destroy(); player = null
     root.classList.remove('on'); setTimeout(() => root.remove(), 350)
     if (scene) { scene._vaseOpen = false; scene.events?.off?.('shutdown', close); scene.joystick?.restoreMoon?.(); scene.joystick?.showDirections?.() }
     onClose?.()
   }
   bx.onclick = close
-  // Fergus's words over the scene, one after another: { ga, en } each (ga may be empty: the English alone, for now)
-  const words = document.createElement('div'); words.className = 'vt-words'; root.appendChild(words)
-  const esc = (t) => String(t || '').replace(/[&<>]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[ch]))
+  // Fergus's words, all of them at once, in the game's scrolling text (ui/scrollingTextPlayer.js): up from above the moon, off
+  // the top; a swipe scrolls them on (or back), and once the last is off the top, the promise resolves. lines: { ga, en, speaker }
+  let player = null
   function speak(lines) {
     return new Promise(res => {
-      let i = 0
-      const next = () => {
-        if (closed || i >= lines.length) { words.classList.remove('on'); return res() }
-        const L = lines[i++]
-        words.innerHTML = (L.ga ? `<b>${esc(L.ga)}</b>` : '') + `<span${L.ga ? '' : ' class="only"'}>${esc(L.en)}</span>`
-        words.classList.add('on')
-        const ms = Math.max(2800, 62 * (L.en || '').length)
-        timers.push(setTimeout(() => { words.classList.remove('on'); timers.push(setTimeout(next, 500)) }, ms))
-      }
-      next()
+      if (closed || !lines?.length) return res()
+      player?.destroy()
+      const hub = scene?.joystick?._hubDom?.getBoundingClientRect?.()
+      const clear = hub ? Math.max(0, innerHeight - hub.top + 8) : Math.round(innerHeight * 0.16)
+      player = new ScrollingTextPlayer({
+        lines, container: root, bottomClearancePx: clear,
+        getMoonPhase: () => scene?._encounterPanel?._moonWidget?.getPhase?.() ?? 0.5,
+        onComplete: () => { player?.destroy(); player = null; res() },
+      })
+      player.start()
     })
   }
-  if (scene) { scene._vaseOpen = true; scene.joystick?.hideDirections?.(); scene.joystick?.elevateMoon?.(1000012, { left: 12, top: 12 }) /* the moon, up in the corner: the candle has the bottom centre */; scene.events?.once?.('shutdown', close) }
+  if (scene) { scene._vaseOpen = true; scene.joystick?.hideDirections?.(); scene.joystick?.elevateMoon?.(1000012) /* the moon where it always is, over the vase */; scene.events?.once?.('shutdown', close) }
   fit(); restore(); requestAnimationFrame(() => root.classList.add('on')); raf = requestAnimationFrame(frame)
   timers.push(setTimeout(listen, 900))
   return { close, speak, flowers, left, get cap() { return cap }, _view: { get mouthY() { return mouthY }, get trayY() { return trayY }, get LH() { return LH }, get yaw() { return yaw }, get yawTarget() { return yawTarget }, get flameK() { return flameK }, get cand() { return cand }, get smoke() { return smoke }, blowOut, relight, readingOrder, put, putWorld: (id, X, Y, Z) => { const sp = BY_ID[id], q = proj(X, Y, Z); return put(sp, q.x, q.y, true, { X, Y, Z }) }, playAll, chime } }

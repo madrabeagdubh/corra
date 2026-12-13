@@ -107,6 +107,7 @@ export class TighAmuigh extends SkyeScene {
       density: 1.9, perTile: 3, scaleJitter: 0.4, onGround: true, clumpBias: 0.3,
       allowAt: (key, col, row) => {
         if (row < 10) return false
+        if (row <= 11 && col >= 13 && col <= 15) return false            // the way to the arch, clear
         if ((pd()?.[row]?.[col] ?? 1) < 0.55) return false          // not on the path
         const inside = col >= 13 && col <= 22 && row <= 25
         return inside ? true : Math.abs(Math.sin(col * 12.9898 + row * 78.233) * 43758.5453) % 1 < 0.35

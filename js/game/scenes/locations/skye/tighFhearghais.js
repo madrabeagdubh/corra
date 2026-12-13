@@ -51,6 +51,7 @@ import { figureBox, impactRing } from './dustDash.js'
 import { INK } from '../../../ui/speakers.js'
 import { hearthFire } from './skyeFx.js'
 import { weather } from '../../../effects/weather.js'
+import { paintLids } from '../../../ui/eyes.js'
 
 const DATA_DIR = 'skye', DATA_KEY = 'tighFhearghais'
 const TS = 48                                           // the map's tile, in logical px
@@ -1849,58 +1850,46 @@ export class TighFhearghais extends SkyeScene {
   // An SVG with an almond-shaped hole in a black sheet, its edge blurred, redrawn as the slit grows.
   // The first things the champion sees are blurred; the focus returns.
   _openEyes(done) {
+    // the eyes (ui/eyes.js, as in every waking): two, a little above the middle, soft at the edges; a flutter, another, and open,
+    // the room blurred at first and the focus coming back as they open
     document.getElementById('tigh-eyes')?.remove()
-    const NS = 'http://www.w3.org/2000/svg'
-    const svg = document.createElementNS(NS, 'svg')
-    svg.id = 'tigh-eyes'
-    svg.setAttribute('style', 'position:fixed;inset:0;width:100vw;height:100vh;z-index:1000002;pointer-events:none;filter:blur(4px)')
-    const path = document.createElementNS(NS, 'path')
-    path.setAttribute('fill', '#000'); path.setAttribute('fill-rule', 'evenodd')
-    svg.appendChild(path)
-    document.body.appendChild(svg)
+    const cv = document.createElement('canvas')
+    cv.id = 'tigh-eyes'
+    cv.setAttribute('style', 'position:fixed;inset:0;width:100vw;height:100vh;z-index:1000002;pointer-events:none')
+    document.body.appendChild(cv)
+    const g = cv.getContext('2d'), dpr = Math.min(2, window.devicePixelRatio || 1)
+    const fit = () => { cv.width = Math.round(window.innerWidth * dpr); cv.height = Math.round(window.innerHeight * dpr) }
+    fit()
+    const draw = (open) => { if (cv.width !== Math.round(window.innerWidth * dpr)) fit(); paintLids(g, cv.width, cv.height, open, { dpr, dark: '#000' }) }
+    draw(0)
     const box = document.getElementById('gameContainer') || this.game.canvas
     box.style.transition = 'none'; box.style.filter = 'blur(9px)'
-
-    const draw = (h) => {                                 // h: the slit's half-height in px
-      const W = window.innerWidth, H = window.innerHeight, cy = H * 0.48, m = 60
-      const outer = `M${-m},${-m} H${W + m} V${H + m} H${-m} Z`
-      const hole = h < 0.5 ? '' : ` M${-m},${cy} Q${W / 2},${cy - 2 * h} ${W + m},${cy} Q${W / 2},${cy + 2 * h} ${-m},${cy} Z`
-      path.setAttribute('d', outer + hole)
-    }
-    draw(0)
-    document.getElementById('landfall-veil')?.remove()    // the eyelid is black too: no seam
-    document.getElementById('tigh-dark')?.remove()        // (the dream's black, under the cards: this svg is over it)
+    document.getElementById('landfall-veil')?.remove()    // the eyelids are dark too: no seam
+    document.getElementById('tigh-dark')?.remove()        // (the dream's black, under the cards: the eyes are over it)
     this._fireUp()                                        // ...and the hearth shows with the eyes
 
-    const H = window.innerHeight
-    const beats = [                                       // [half-height, ms, ease, then wait]: quick as a blink
-      [H * 0.035, 260, 'Sine.easeOut', 40],
-      [0,         150, 'Sine.easeIn',  170],
-      [H * 0.10,  240, 'Sine.easeOut', 30],
-      [0,         140, 'Sine.easeIn',  0],
+    const beats = [                                       // [how far open, ms, ease, then wait]: two flutters, and open
+      [0.05, 260, 'Sine.easeOut', 40],
+      [0,    150, 'Sine.easeIn',  170],
+      [0.13, 240, 'Sine.easeOut', 30],
+      [0,    140, 'Sine.easeIn',  200],
+      [1.15, 1700, 'Sine.easeInOut', 0],
     ]
     let cur = 0, i = 0
     const finish = () => {
-      const veil = document.createElement('div')          // black for a beat; then the world fades in, the focus returning
-      veil.id = 'tigh-fade'
-      veil.style.cssText = 'position:fixed;inset:0;background:#000;z-index:1000002;pointer-events:none;opacity:1'
-      document.body.appendChild(veil)
-      svg.remove()
-      this.time.delayedCall(450, () => {
-        box.style.transition = 'filter 800ms ease-out'; box.style.filter = 'blur(0px)'
-        veil.style.transition = 'opacity 650ms ease-in'; veil.style.opacity = '0'
-        this.time.delayedCall(800, () => { veil.remove(); done?.() })
-      })
+      cv.style.transition = 'opacity 500ms ease-out'; cv.style.opacity = '0'
+      this.time.delayedCall(520, () => { cv.remove(); done?.() })
     }
     const next = () => {
       if (i >= beats.length) { finish(); return }
       const [to, ms, ease, wait] = beats[i++], from = cur
+      if (i === beats.length) { box.style.transition = 'filter 1600ms ease-out'; box.style.filter = 'blur(0px)' }      // (the focus, with the last)
       this.tweens.addCounter({
         from, to, duration: ms, ease,
         onUpdate: t => { cur = t.getValue(); draw(cur) },
         onComplete: () => { cur = to; draw(cur); this.time.delayedCall(wait, next) },
       })
     }
-    this.time.delayedCall(350, next)                      // a moment of black first
+    this.time.delayedCall(350, next)                      // a moment of dark first
   }
 }

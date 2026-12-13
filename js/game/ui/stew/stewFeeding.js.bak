@@ -46,14 +46,19 @@ function ctxOf(scene) {
   return c
 }
 function noise(c, dur) { const b = c.createBuffer(1, Math.ceil(c.sampleRate * dur), c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; const s = c.createBufferSource(); s.buffer = b; return s }
-function slurp(c) {                                                                  // wet, rising then falling, a little wobble; then the gulp
-  const t = c.currentTime + 0.02, n = noise(c, 0.55), bp = c.createBiquadFilter(), g = c.createGain(), lfo = c.createOscillator(), lg = c.createGain()
-  bp.type = 'bandpass'; bp.Q.value = 5; bp.frequency.setValueAtTime(420, t); bp.frequency.exponentialRampToValueAtTime(1500, t + 0.22); bp.frequency.exponentialRampToValueAtTime(380, t + 0.46)
-  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5, t + 0.08); g.gain.setValueAtTime(0.5, t + 0.3); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.5)
-  lfo.frequency.value = 23; lg.gain.value = 0.25; lfo.connect(lg); lg.connect(g.gain)
-  n.connect(bp); bp.connect(g); g.connect(c.destination); n.start(t); n.stop(t + 0.55); lfo.start(t); lfo.stop(t + 0.55)
-  const o = c.createOscillator(), og = c.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(150, t + 0.5); o.frequency.exponentialRampToValueAtTime(62, t + 0.64)
-  og.gain.setValueAtTime(0.0001, t + 0.5); og.gain.exponentialRampToValueAtTime(0.4, t + 0.53); og.gain.exponentialRampToValueAtTime(0.0001, t + 0.7); o.connect(og); og.connect(c.destination); o.start(t + 0.5); o.stop(t + 0.72)
+function slurp(c) {                                                                  // a long drink: three wet pulls, rising and falling, a little wobble; then two gulps
+  const t0 = c.currentTime + 0.02
+  for (const [dt, len, f0, f1, amp] of [[0, 0.44, 380, 1400, 0.45], [0.48, 0.4, 440, 1600, 0.38], [0.9, 0.36, 500, 1700, 0.3]]) {
+    const t = t0 + dt, n = noise(c, len + 0.05), bp = c.createBiquadFilter(), g = c.createGain(), lfo = c.createOscillator(), lg = c.createGain()
+    bp.type = 'bandpass'; bp.Q.value = 5; bp.frequency.setValueAtTime(f0, t); bp.frequency.exponentialRampToValueAtTime(f1, t + len * 0.45); bp.frequency.exponentialRampToValueAtTime(f0 * 0.9, t + len)
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(amp, t + 0.07); g.gain.setValueAtTime(amp, t + len * 0.6); g.gain.exponentialRampToValueAtTime(0.0001, t + len)
+    lfo.frequency.value = 19 + dt * 6; lg.gain.value = 0.25; lfo.connect(lg); lg.connect(g.gain)
+    n.connect(bp); bp.connect(g); g.connect(c.destination); n.start(t); n.stop(t + len + 0.05); lfo.start(t); lfo.stop(t + len + 0.05)
+  }
+  for (const [dt, f0, amp] of [[1.34, 150, 0.4], [1.62, 130, 0.28]]) {
+    const t = t0 + dt, o = c.createOscillator(), og = c.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f0 * 0.42, t + 0.14)
+    og.gain.setValueAtTime(0.0001, t); og.gain.exponentialRampToValueAtTime(amp, t + 0.03); og.gain.exponentialRampToValueAtTime(0.0001, t + 0.2); o.connect(og); og.connect(c.destination); o.start(t); o.stop(t + 0.22)
+  }
 }
 function cough(c) {
   const t = c.currentTime + 0.02
@@ -138,6 +143,7 @@ export function openStewFeeding({ scene = null, onDone = null, parent = document
       if (u < 0.35) { const v = ease(u / 0.35); bowl.p = add(mix(HOLD, LIPS, v), sway, 1 - v); bowl.phi = LEVEL }
       else if (u < 0.5) { bowl.p = LIPS; bowl.phi = lerp(LEVEL, TIPPED, ease((u - 0.35) / 0.15)) }
       else if (u < 0.82) { bowl.p = add(LIPS, [0, Math.sin(t * 0.004) * 0.0015, 0]); bowl.phi = TIPPED + Math.sin(t * 0.003) * 0.03 }
+      if (ph.l0 != null) bowl.level = lerp(ph.l0, ph.l1, ease((u - 0.52) / 0.3))          // (going down as you drink)
       else { bowl.p = LIPS; bowl.phi = lerp(TIPPED, LEVEL, ease((u - 0.82) / 0.18)) }
       bowl.a = 1
     }
@@ -151,9 +157,9 @@ export function openStewFeeding({ scene = null, onDone = null, parent = document
     const age = t - ph.t0
     if (ph.name === 'wait' && age > 1400) { go('rise', t); talk(L.before[n]) }
     else if (ph.name === 'rise' && age > RISE_MS + 200) go('hover', t)
-    else if (ph.name === 'hover' && age > 900 && heard()) go('feed', t)
-    else if (ph.name === 'feed' && !ph.drunk && age > FEED_MS * 0.55) {
-      ph.drunk = true; n++; result.spoonfuls = n; bowl.level = [1, 0.7, 0.42, 0.18][n]
+    else if (ph.name === 'hover' && age > 900 && heard()) { go('feed', t); ph.l0 = bowl.level; ph.l1 = [1, 0.7, 0.42, 0.18][n + 1] }
+    else if (ph.name === 'feed' && !ph.drunk && age > FEED_MS * 0.52) {
+      ph.drunk = true; n++; result.spoonfuls = n
       const c = ctxOf(scene); if (c) { slurp(c); if (n === 2) setTimeout(() => cough(c), 1700); if (n === 3) setTimeout(() => sigh(c), 1900) }
     } else if (ph.name === 'feed' && age > FEED_MS + 300) {
       warm = Math.min(1, n / 3); flash = 1; blink.t0 = t
@@ -210,6 +216,21 @@ export function openStewFeeding({ scene = null, onDone = null, parent = document
     return lo.slice(0, -1).concat(up.slice(0, -1)).map(q => [q.x, q.y])
   }
   const poly = (pts) => { g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath() }
+  // a box: centre, its three axes (unit vectors), half its size along each, its colour [r, g, b]. The faces toward you, far ones first,
+  // each shaded by how it faces the fire (on your left) and you.
+  const LIGHT = norm([-0.75, 0.25, -0.6])
+  function box(c, ax, hs, rgb) {
+    const faces = []
+    for (let i = 0; i < 3; i++) for (const s of [-1, 1]) {
+      const nrm = ax[i].map(x => x * s), fcn = add(c, nrm, hs[i])
+      if (dot(nrm, fcn) >= 0) continue                                               // (facing away from you)
+      const [j, k] = [0, 1, 2].filter(q => q !== i), pts = []
+      for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) pts.push(proj(add(add(fcn, ax[j], a * hs[j]), ax[k], b * hs[k])))
+      faces.push({ z: fcn[2], pts, sh: 0.42 + 0.58 * Math.max(0, dot(nrm, LIGHT)) })
+    }
+    faces.sort((a, b) => b.z - a.z)
+    for (const f of faces) { g.fillStyle = `rgb(${rgb.map(x => R(x * f.sh)).join(',')})`; poly(f.pts); g.fill() }
+  }
   function paintBowl(t) {
     if (bowl.a < 0.02) return
     const C = bowl.p, w = [0, Math.sin(bowl.phi), Math.cos(bowl.phi)]             // w: the way the bowl opens
@@ -219,11 +240,10 @@ export function openStewFeeding({ scene = null, onDone = null, parent = document
     const cen = proj(C), r = F * BR / Math.max(0.025, C[2])
     const inside = dot(w, norm([-C[0], -C[1], -C[2]])) > 0
     g.save(); g.globalAlpha = bowl.a
-    const hands = [-1, 1].map(s => {                                                 // his hands, either side of it; his arms from his right, where he sits
-      const H0 = add(add(C, u, s * BR * 1.05), w, -BD * 0.5), arm = add(H0, norm([0.55, -0.05, 0.45]), 0.2)
-      const hc = proj(H0); return { hc, ac: proj(arm), fc: proj(add(C, u, s * BR * 0.97)), hr: F * 0.022 / hc[2] }
-    })
-    for (const { hc, ac, hr } of hands) { g.strokeStyle = '#1b2442'; g.lineWidth = hr * 1.8; g.beginPath(); g.moveTo(hc[0], hc[1]); g.lineTo(ac[0], ac[1]); g.stroke() }      // his sleeves, behind it
+    // his hands, either side of it, and his arms back to him on your right, where he sits: blocks, as he is (white hands, navy sleeves)
+    const wv = cross(u, w), AD = norm([0.55, -0.05, 0.45])
+    const hands = [-1, 1].map(s => ({ c: add(add(C, u, s * (BR + 0.012)), w, -BD * 0.35) }))
+    for (const { c } of hands) { const sc = add(c, AD, 0.125), sb = norm(cross(AD, UP)); box(sc, [AD, sb, cross(AD, sb)], [0.105, 0.022, 0.022], [30, 42, 90]) }      // the sleeves, behind it
     const body = hull2([...rim, ...belly, ...foot])
     const bg = g.createLinearGradient(cen[0] - r, 0, cen[0] + r, 0); bg.addColorStop(0, '#8a5a32'); bg.addColorStop(0.35, '#5a3920'); bg.addColorStop(1, '#22140a')
     g.fillStyle = bg; poly(body); g.fill()                                           // the turned wood of it, the fire on its left
@@ -248,11 +268,7 @@ export function openStewFeeding({ scene = null, onDone = null, parent = document
     g.beginPath(); let on = false
     for (let i = 0; i <= rim.length; i++) { const q = rim[i % rim.length], lit = q[0] < cen[0] - r * 0.3; if (lit && !on) { g.moveTo(q[0], q[1]); on = true } else if (lit) g.lineTo(q[0], q[1]); else on = false }
     g.stroke()
-    for (const { hc, fc: fc2, hr } of hands) {                                       // his hands round it, dim: the palm at its side, the fingers over the lip
-      g.fillStyle = '#4a3226'; g.beginPath(); g.ellipse(hc[0], hc[1], hr, hr * 1.15, 0, 0, 7); g.fill()
-      g.fillStyle = '#5a3d2c'; g.beginPath(); g.ellipse(fc2[0], fc2[1], hr * 0.55, hr * 0.7, 0, 0, 7); g.fill()
-      g.fillStyle = 'rgba(220,140,80,.3)'; g.fillRect(R(fc2[0] - hr * 0.4), R(fc2[1] - hr * 0.5), Math.max(1, R(hr * 0.4)), 1)
-    }
+    for (const { c } of hands) box(c, [u, w, wv], [0.016, 0.02, 0.018], [226, 220, 208])                // his hands, holding it
     if (bowl.level > 0.02 && (ph.name === 'rise' || ph.name === 'hover' || ph.name === 'after')) {        // steam, rising off it
       for (let i = 0; i < 7; i++) { const k = (t * 0.00035 + i * 0.15) % 1, q = proj(add(add(C, u, (i - 3) * 0.014 + Math.sin(k * 6 + i) * 0.006), UP, k * 0.09))
         g.fillStyle = `rgba(232,228,218,${(0.2 * (1 - k)).toFixed(2)})`; g.fillRect(R(q[0]), R(q[1]), Math.max(1, R(r * 0.05)), Math.max(1, R(r * 0.14))) }

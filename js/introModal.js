@@ -9,6 +9,24 @@ import { levelTunes } from './game/systems/music/levelTunes.js';
 import { triggerMurmuration } from './game/effects/murmuration.js';
 import { ScrollingTextPlayer } from './game/ui/scrollingTextPlayer.js';
 import { constellationTexts } from '../data/constellationTexts.js';
+import { describeChampion } from './starSky.js';
+
+/* [heroWords] A line in constellationTexts.js can speak of the hero, the champion chosen in the star sky:
+     gaBan / enBan   the line as it goes for a woman (without them, ga / en serve for both)
+     {ainm}          the champion's name, as the stars spell it (Fionn); {gairm} the name in address (a Fhinn)
+     {laoch} {hero}  what kind of champion, as the star sky said it: laoch crua / banlaoch chrua; a hardy hero / heroine
+                     ({Laoch} {Hero}: the same with a capital, to begin a line)
+   With no champion (?afterdial, straight into the scene), a line that needs a name is left out, and the hero is a man. */
+function heroWords(lines, hero) {
+    const fem = (hero?.pronouns?.ga?.subject || 'sé') === 'sí';
+    const ep = hero ? describeChampion(hero).epithet : { ga: fem ? 'Banlaoch' : 'Laoch', en: fem ? 'A heroine' : 'A hero' };
+    const lo = s => s.charAt(0).toLowerCase() + s.slice(1), up = s => s.charAt(0).toUpperCase() + s.slice(1);
+    const T = { ainm: hero?.nameGa, gairm: hero?.vocativeGa, laoch: lo(ep.ga), Laoch: up(ep.ga), hero: lo(ep.en), Hero: up(ep.en) };
+    const sub = s => String(s ?? '').replace(/\{(\w+)\}/g, (m, k) => (k in T && T[k] != null) ? T[k] : m);
+    return lines
+        .filter(l => hero || !/\{(ainm|gairm)\}/.test(`${l.ga} ${l.en} ${l.gaBan ?? ''} ${l.enBan ?? ''}`))
+        .map(l => ({ ...l, ga: sub(fem && l.gaBan != null ? l.gaBan : l.ga), en: sub(fem && l.enBan != null ? l.enBan : l.en) }));
+}
 import { createMoonWidget, getMoonBottomOffset } from './game/ui/moonWidget.js';
 import { runOghamDial } from './introOghamDial.js';
 import { quality } from './game/systems/quality.js';
@@ -158,9 +176,16 @@ export function initConstellationScene(onComplete, startPhase, opts = {}) {
     if (_ad) { game.registry.set('dialSeen', true); startPhase = parseFloat(_ad[1]); }
     if (opts.dialSeen) game.registry.set('dialSeen', true);
     game.registry.set('heroSign', opts.heroSign || null);
+    game.registry.set('hero', opts.hero || null);      // [heroWords] the champion chosen, for the druid's words
+    game.registry.set('holdSign', opts.holdSign || null);   // [heldSign] () => bool or a promise of one: end on the hero's sign, held for the road
     game.registry.set('onReady', opts.onReady || null);
     game.registry.set('arriveSpin', !!opts.arriveSpin);
     game.registry.set('arriveWait', opts.arriveWait || null);
+    // [oneSky] skyFollow(getter): given, once the sky is up, a function telling where this scene's stars are now ({ rot, degs, cx,
+    // cy, waiting }: the view's turn in degrees and the middle it turns round, the star wheels' turns, still waiting to arrive);
+    // arriveState(): { degs } the star wheels to arrive with, where the front's whirl has them
+    game.registry.set('skyFollow', opts.skyFollow || null);
+    game.registry.set('arriveState', opts.arriveState || null);
     game.registry.set('onComplete', onComplete);
     game.registry.set('startPhase', startPhase);
     return game;
@@ -586,6 +611,8 @@ export class ConstellationScene extends Phaser.Scene {
         this.game.canvas.addEventListener('touchstart',  fsHandler, { once: true, passive: true });
         this.buildMoonOverlay();
         // [skyFront] the front waits on this to hand over (see initConstellationScene)
+        const _follow = this.registry.get('skyFollow');   // [oneSky]
+        if (_follow) { this.registry.set('skyFollow', null); try { _follow(() => this._skyNow()); } catch (e) { console.warn('[oneSky] follow:', e); } }
         const _ready = this.registry.get('onReady');
         if (_ready) { this.registry.set('onReady', null); this.time.delayedCall(150, () => { try { _ready(); } catch (e) { console.warn('[skyFront] onReady:', e); } }); }
 
@@ -897,7 +924,9 @@ if (wrapper) {
             this.spinAngle = ARRIVE_DEG; cam.setAngle(ARRIVE_DEG); this._bgWheelsSpeedMult = ARRIVE_WHEELS;
             // (it waits, still, under the front's water, until the front begins to fade into it; or 8s at most)
             const wait = this.registry.get('arriveWait');
-            const go = () => { if (this._arriveGone) return; this._arriveGone = true; this._bgWheelsPaused = false; this.tweens.add({
+            const go = () => { if (this._arriveGone) return; this._arriveGone = true; this._bgWheelsPaused = false;
+                try { const st = this.registry.get('arriveState')?.(); if (st?.degs) this._starField.layers.forEach((L, i) => { if (st.degs[i] != null) L.angle = st.degs[i]; }); this._starField.render(); } catch (e) { }   // [oneSky] the wheels where the whirl has them
+                this.tweens.add({
                 targets: k, t: 1, duration: ARRIVE_MS, ease: 'Cubic.easeOut',
                 onUpdate: () => { const v = 1 - k.t; this.spinAngle = ARRIVE_DEG * v; cam.setAngle(this.spinAngle); this._bgWheelsSpeedMult = ARRIVE_WHEELS * v * v; },
                 onComplete: () => {
@@ -1416,7 +1445,7 @@ if (wrapper) {
     showWaitingTexts(c, onComplete) {
         if (this._textPlayer) { this._textPlayer.destroy(); this._textPlayer=null; }
         const texts=constellationTexts[c.id];
-        const lines=(texts&&texts.waiting&&texts.waiting.length)?texts.waiting:null;
+        const lines=(texts&&texts.waiting&&texts.waiting.length)?heroWords(texts.waiting, this.registry.get('hero')):null;   // [heroWords]
         if (!lines) { if (onComplete) onComplete(); return; }
         this._textPlayer = new ScrollingTextPlayer({
             lines,
@@ -1722,7 +1751,7 @@ if (wrapper) {
         this._celebrate(c);
         if (!c.sign) this.time.delayedCall(250,()=>this._showDarkImage(c.id));   // [skyFront] (no authored picture over a champion's own sign)
         const texts=constellationTexts[c.id];
-        const completion=texts&&texts.completion?texts.completion:[];
+        const completion=texts&&texts.completion?heroWords(texts.completion, this.registry.get('hero')):[];   // [heroWords]
         this.hideWaitingTexts(()=>{
             if (!completion.length){this.time.delayedCall(600,()=>this.onAllComplete());return;}
             this.time.delayedCall(150,()=>{
@@ -1787,18 +1816,63 @@ if (wrapper) {
         this._destroyAllTextPlayers();
         this._stopAllAudio();
         this._closeSkipMenu();
+        // [heldSign] Going on to the road (tutorialOrAdventure.js), the scene does not fade to dark: the road comes up over
+        // it with the hero's sign drawn where it lies on the screen now, so the sign stays while all else changes round it.
+        const held = this._heldSign(), ask = this.registry.get('holdSign');
+        if (held && ask) {
+            Promise.resolve().then(ask).then(ok => ok ? this._holdOnSign(held) : this._fadeToEnd(), () => this._fadeToEnd());
+            return;
+        }
+        this._fadeToEnd();
+    }
+
+    _fadeToEnd() {
         this.cameras.main.fadeOut(1800,10,5,40);
         this.cameras.main.once('camerafadeoutcomplete',()=>{
             this.shutdown();
             if (this._moonWidget){this._moonWidget.destroy();this._moonWidget=null;}
             if (this._onComplete) this._onComplete(this.moonPhase, this._frozenAmerginLine);
-            const canvas=this.game.canvas;
-            try { this.scene.stop('intro_level'); } catch (e) {}   // [introLevel v4] before its DOM canvases are orphaned
-            clearToastFog();   // in case fullscreen never happened
-            this.game.destroy(true); canvas.remove();
-            const gc=document.getElementById('gameContainer');
-            if (gc) gc.style.display='none';
+            this._endGame();
         });
+    }
+
+    _endGame() {
+        const canvas=this.game.canvas;
+        try { this.scene.stop('intro_level'); } catch (e) {}   // [introLevel v4] before its DOM canvases are orphaned
+        clearToastFog();   // in case fullscreen never happened
+        this.game.destroy(true); canvas.remove();
+        const gc=document.getElementById('gameContainer');
+        if (gc) gc.style.display='none';
+    }
+
+    /* [oneSky] Where this scene's stars are now, for the front's whirl to follow and the road to go on with: the view's turn
+       (degrees, as the camera turns the screen-fixed stars), the middle it turns round, each star wheel's turn (skyStars.js). */
+    _skyNow() {
+        if (!this._starField || !this.cameras?.main) return null;
+        const cam = this.cameras.main, m = cam.matrix;
+        return { rot: Math.atan2(m.b, m.a) * 180 / Math.PI, cx: cam.x + cam.width * cam.originX, cy: cam.y + cam.height * cam.originY,
+                 degs: this._starField.layers.map(L => L.angle), W: this.scale.width, H: this.scale.height,
+                 waiting: !!this.registry.get('arriveSpin') && !this._arriveGone };
+    }
+
+    /* [heldSign] The hero's finished sign as it is on the screen now: { pts: [[x, y] in CSS px], edges }; null if none. */
+    _heldSign() {
+        const c = this.constellations?.find(k => k.sign && k.completed);
+        if (!c || !this.game?.canvas) return null;
+        const cam = this.cameras.main, z = cam.zoom || 1, W = cam.width, H = cam.height;
+        const r = this.game.canvas.getBoundingClientRect(), kx = r.width / (this.scale.width || W), ky = r.height / (this.scale.height || H);
+        const pts = c.stars.map(st => [r.left + ((st.wx - cam.scrollX - W / 2) * z + W / 2) * kx, r.top + ((st.wy - cam.scrollY - H / 2) * z + H / 2) * ky]);
+        return { pts, edges: c.connections.map(k => [k.from, k.to]) };
+    }
+
+    /* [heldSign] Hand over to the road with the sign held: the road is built at once and fades in over the scene; the
+       scene goes once it is covered. */
+    _holdOnSign(held) {
+        if (this._moonWidget) { this._moonWidget.destroy(); this._moonWidget = null; }   // (the road brings its own moon)
+        landDown(true, true);   // [oneSky] the land sinks away as we look up into the same sky
+        try { if (this._onComplete) this._onComplete(this.moonPhase, this._frozenAmerginLine, { sign: held, sky: this._skyNow() }); }
+        catch (e) { console.error('[heldSign] road:', e); }
+        setTimeout(() => { try { this.shutdown(); } catch (e) {} this._endGame(); }, 2200);
     }
 
     shutdown() {

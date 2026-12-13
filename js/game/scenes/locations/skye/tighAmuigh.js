@@ -52,7 +52,7 @@ export class TighAmuigh extends SkyeScene {
     this.cameras.main.fadeIn(350, 0, 0, 0)
   }
 
-  _setupTapToPath() { this._tapOff = setupTapOnly(this) }
+  _setupTapToPath() { this._tapOff = setupTapOnly(this, { view: true }) }      // (tap to walk, and pinch and pan to look)
   playerLeine() { return true }                          // out of his armour, here he is in his léine (effects/leine.js); the brat: effects/brat.js
   playerFacing() { return this._faceOverride || super.playerFacing() }
   // out of the door: the first time, Fergus's old cloak from its peg (his to keep); and on with it, on the step, once the fade is

@@ -133,8 +133,10 @@ export class GairdinCul extends SkyeScene {
   getVegetation() {
     const grid = new Map()
     const at = (c, r) => { const k = c + r * 1000; if (!grid.has(k)) grid.set(k, this._growsAt(c, r)); return grid.get(k) }
+    const done = new Set(GameState.getEncounterLayout?.(`cut_${this.scene.key}`)?.cut || [])     // cut is cut, knife or no knife
     return {
       species: KEYS,
+      cut: (c, r) => done.has(c + ',' + r),
       density: 1, perTile: 3, clumpBias: 0, scaleJitter: 0.35, onGround: true,
       isWater: (c, r) => this._plan(c, r) === '~',
       wetnessAt: () => 0.5,

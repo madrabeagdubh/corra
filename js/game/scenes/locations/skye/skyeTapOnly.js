@@ -5,10 +5,13 @@
 // garden). A tap walks to the tapped tile; a drag does nothing, and the finger is not captured, so a swipe through
 // a conversation card belongs to the card alone. Call from _setupTapToPath(); returns a function that takes the
 // listeners off again (call it on shutdown).
+// { view: true }: pinch to zoom and two fingers to look around as well (effects/pgrView.js), for the gardens; a second finger
+// means the first was not a tap.
 
 import PathFinder from '../../../systems/pathFinder.js'
+import PGRView from '../../../effects/pgrView.js'
 
-export function setupTapOnly(scene) {
+export function setupTapOnly(scene, { view = false } = {}) {
   const canvas = scene.game.canvas
   const toCanvas = (e) => { const r = canvas.getBoundingClientRect(); return [(e.clientX - r.left) * canvas.width / r.width, (e.clientY - r.top) * canvas.height / r.height] }
   let down = null
@@ -29,6 +32,11 @@ export function setupTapOnly(scene) {
     if (path.length > 0) { scene.player.setPath(path); scene._flashTargetTile(tile.tx, tile.ty) }
   }
   const onCancel = () => { down = null }
+  if (view) {
+    scene._cancelTap = () => { down = null }
+    scene._pgrView?.destroy()
+    scene._pgrView = new URLSearchParams(location.search).get('pinch') === '0' ? null : new PGRView(scene)      // (perspectiveScene.js updates it, and puts it away on shutdown)
+  }
   canvas.addEventListener('pointerdown', onDown); canvas.addEventListener('pointerup', onUp); canvas.addEventListener('pointercancel', onCancel)
   return () => { canvas.removeEventListener('pointerdown', onDown); canvas.removeEventListener('pointerup', onUp); canvas.removeEventListener('pointercancel', onCancel) }
 }
